@@ -164,6 +164,29 @@
   .labtest .check { margin: 0; }
   .labmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 0 26px; }
   .labmeta select { width: auto; }
+  /* The label library (2026-12-01): each label as the client sees it, then its words and colour. */
+  .lablabels { margin-top: 10px; }
+  .lablabels summary { cursor: pointer; color: var(--accent); }
+  .lablabel-list { list-style: none; margin: 8px 0; padding: 0; }
+  .lablabel-list li, .lablabel-new { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .lablabel-list input, .lablabel-new input { flex: 1 1 12rem; width: auto; min-width: 0; }
+  .lablabel-list select, .lablabel-new select { width: auto; }
+  .labchip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.85rem; white-space: nowrap; }
+  .labchip.tone-green { color: #1e7f4c; }
+  .labchip.tone-gold { color: #7d5410; }
+  .labchip.tone-blue { color: #1d5fa8; }
+  .labchip.tone-grey { color: #5c5650; }
+  /* Dark, by the device or by the page's own switch (data-theme), like the colours at the top. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .labchip.tone-green { color: #42e08f; }
+    :root:not([data-theme="light"]) .labchip.tone-gold { color: #f3cf78; }
+    :root:not([data-theme="light"]) .labchip.tone-blue { color: #8cc4ff; }
+    :root:not([data-theme="light"]) .labchip.tone-grey { color: #bfb3a0; }
+  }
+  :root[data-theme="dark"] .labchip.tone-green { color: #42e08f; }
+  :root[data-theme="dark"] .labchip.tone-gold { color: #f3cf78; }
+  :root[data-theme="dark"] .labchip.tone-blue { color: #8cc4ff; }
+  :root[data-theme="dark"] .labchip.tone-grey { color: #bfb3a0; }
   button.linkish { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }
 
   /* Moving cards (2026-11-24): a grip at the top right of every card, on both sides (project.js). */

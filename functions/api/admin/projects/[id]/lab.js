@@ -1,15 +1,26 @@
-// GET /api/admin/projects/:id/lab: the lab card, the build's tests with Daniel's changes on top.
+// GET /api/admin/projects/:id/lab: the lab card, the build's tests with Daniel's changes on top, and
+// the label library the status menu offers.
 // POST /api/admin/projects/:id/lab { folder, shown?, status?, reset? }: change one test's place on
-// the lab's landing page (server/lab.js). A new status dates the test today, so it reads as updated.
+// the lab's landing page (server/lab.js). A status is a label's id. A new status dates the test
+// today, so it reads as updated.
 import { json } from '../../_middleware.js';
-import { readManifest, loadOverrides, mergeTest, checkLabChange, labToday } from '../../../../../server/lab.js';
+import { readManifest, loadOverrides, loadLabels, mergeTest, checkLabChange, labToday } from '../../../../../server/lab.js';
 import { logEvent } from '../../../../../server/view.js';
 
 async function card(env, p) {
   const labUrl = JSON.parse(p.answers).labUrl || null;
-  if (!labUrl) return { labUrl: null, tests: [] };
+  const library = await loadLabels(env);
+  if (!labUrl) return { labUrl: null, tests: [], labels: library.labels, labelsMissing: !!library.missing };
   const [manifest, overrides] = await Promise.all([readManifest(labUrl), loadOverrides(env, p.id)]);
-  return { labUrl, error: manifest.error || null, missing: !!overrides.missing, tests: (manifest.tests || []).map((t) => mergeTest(t, overrides.byFolder[t.folder])) };
+  const ids = new Set(library.labels.map((l) => l.id));
+  return {
+    labUrl,
+    error: manifest.error || null,
+    missing: !!overrides.missing,
+    labels: library.labels,
+    labelsMissing: !!library.missing,
+    tests: (manifest.tests || []).map((t) => mergeTest(t, overrides.byFolder[t.folder], ids)),
+  };
 }
 
 export async function onRequestGet({ env, params }) {
@@ -21,7 +32,8 @@ export async function onRequestGet({ env, params }) {
 export async function onRequestPost({ request, env, params, data }) {
   const p = await env.INTAKE.prepare('SELECT id, answers FROM projects WHERE id = ?').bind(params.id).first();
   if (!p) return json({ error: 'No such project.' }, 404);
-  const c = checkLabChange(await request.json().catch(() => null));
+  const { labels } = await loadLabels(env);
+  const c = checkLabChange(await request.json().catch(() => null), new Set(labels.map((l) => l.id)));
   if (c.error) return json({ error: c.error }, 400);
   const now = new Date().toISOString();
   try {

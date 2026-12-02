@@ -1276,9 +1276,13 @@ export async function mountProject(o) {
   }
 
   // ---- the lab page (2026-11-24), Daniel's side: every test the client's lab publishes, with
-  // whether the landing page lists it and whether it's ready or still rough. A change saves at once
-  // and shows on the lab the next time it's opened (server/lab.js); no rebuild.
-  let labKey = null, labData = null, labBusy = false;
+  // whether the landing page lists it and which label it wears. A change saves at once and shows
+  // on the lab the next time it's opened (server/lab.js); no rebuild.
+  // The labels are a library (2026-12-01), shared by every client's lab and edited under "Edit
+  // labels" on this card: the words the client reads, and a colour.
+  let labKey = null, labData = null, labBusy = false, labLabelsOpen = false;
+  const LAB_TONES = [['green', 'Green'], ['gold', 'Gold'], ['blue', 'Blue'], ['grey', 'Grey']];
+  const LAB_LABELS = '/api/admin/lab-labels';
   async function loadLab() {
     labBusy = true;
     try { labData = await api(routes.lab); } catch (e) { labData = { labUrl: P.answers.labUrl, error: e.message, tests: [] }; }
@@ -1298,9 +1302,13 @@ export async function mountProject(o) {
     labKey = key;
     const base = url.replace(/\/+$/, '');
     const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
+    const labels = labData.labels?.length ? labData.labels : [{ id: 'rough', text: 'Rough, still changing' }, { id: 'ready', text: 'Ready for your eyes' }];
+    // A test wearing a label the library no longer has keeps it in the menu, so the menu never lies.
+    const optionsFor = (status) => (labels.some((l) => l.id === status) ? labels : [...labels, { id: status, text: status }])
+      .map((l) => `<option value="${esc(l.id)}"${status === l.id ? ' selected' : ''}>${esc(l.text)}</option>`).join('');
     const rows = labData.tests.map((t) => `<li class="labtest" data-folder="${esc(t.folder)}">
         <label class="check"><input type="checkbox" data-lab-shown${t.shown ? ' checked' : ''}> <b>${esc(t.name)}</b></label>
-        <span class="labmeta"><select data-lab-status aria-label="How finished ${esc(t.name)} is">${[['rough', 'Rough, still changing'], ['ready', 'Ready for their eyes']].map(([v, l]) => `<option value="${v}"${t.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="labmeta"><select data-lab-status aria-label="Label on ${esc(t.name)}">${optionsFor(t.status)}</select>
         <span class="muted">${t.updated ? `updated ${esc(day(t.updated))}` : ''}${t.changed ? ' · <button type="button" class="linkish" data-lab-reset>back to the build’s</button>' : ''}</span>
         <a href="${esc(base)}/${esc(t.folder)}/" target="_blank" rel="noopener">Open</a>${inAppButton(`${base}/${t.folder}/`)}</span>
       </li>`).join('');
@@ -1309,7 +1317,8 @@ export async function mountProject(o) {
       ${labData.missing ? '<p class="error">Saving changes needs migration 0025 on the database first.</p>' : ''}
       ${labData.error ? `<p class="error">${esc(labData.error)}</p>` : ''}
       ${rows ? `<ul class="labtests">${rows}</ul>` : labData.error ? '' : '<p class="muted">The lab lists no tests.</p>'}
-      <p><a class="btn" href="${esc(base)}/" target="_blank" rel="noopener">Open the lab</a>${inAppButton(base + '/')} <button type="button" data-lab-reload>Check the lab again</button> <span class="muted" id="labsaid" role="status"></span></p>`;
+      <p><a class="btn" href="${esc(base)}/" target="_blank" rel="noopener">Open the lab</a>${inAppButton(base + '/')} <button type="button" data-lab-reload>Check the lab again</button> <span class="muted" id="labsaid" role="status"></span></p>
+      ${labelEditor(labels)}`;
     const send = async (folder, change) => {
       el.querySelector('#labsaid').textContent = 'Saving…';
       try { labData = await api(routes.lab, { method: 'POST', body: JSON.stringify({ folder, ...change }) }); labKey = null; paintLab(); el.querySelector('#labsaid').textContent = 'Saved.'; }
@@ -1323,6 +1332,73 @@ export async function mountProject(o) {
       if (reset) reset.onclick = () => send(folder, { reset: true });
     });
     el.querySelector('[data-lab-reload]').onclick = () => loadLab();
+    wireLabelEditor(el);
+  }
+
+  // ---- the label library (2026-12-01): one list for every client's lab ----
+  const toneOptions = (tone) => LAB_TONES.map(([v, l]) => `<option value="${v}"${tone === v ? ' selected' : ''}>${l}</option>`).join('');
+  function labelEditor(labels) {
+    if (labData.labelsMissing) return '<details class="lablabels"><summary>Edit labels</summary><p class="error">Editing labels needs migration 0026 on the database first.</p></details>';
+    const rows = labels.map((l, i) => `<li data-label="${esc(l.id)}">
+        <span class="labchip tone-${esc(l.tone)}">${esc(l.text)}</span>
+        <input data-label-text value="${esc(l.text)}" maxlength="40" aria-label="Words for the label ${esc(l.text)}">
+        <select data-label-tone aria-label="Colour for ${esc(l.text)}">${toneOptions(l.tone)}</select>
+        <button type="button" data-label-up aria-label="Move ${esc(l.text)} up"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button type="button" data-label-down aria-label="Move ${esc(l.text)} down"${i === labels.length - 1 ? ' disabled' : ''}>↓</button>
+        <button type="button" class="linkish" data-label-delete>Delete</button>
+      </li>`).join('');
+    return `<details class="lablabels"${labLabelsOpen ? ' open' : ''}><summary>Edit labels</summary>
+      <p class="muted">The words the client reads on every lab page, and their colour. Renaming one changes it everywhere it's used; deleting one puts those tests back to the label their build gave them.</p>
+      <ul class="lablabel-list">${rows}</ul>
+      <p class="lablabel-new"><input data-new-label-text maxlength="40" placeholder="New label, e.g. Ready for feedback" aria-label="Words for a new label">
+        <select data-new-label-tone aria-label="Colour for the new label">${toneOptions('blue')}</select>
+        <button type="button" data-new-label>Add label</button></p>
+    </details>`;
+  }
+  function wireLabelEditor(el) {
+    const box = el.querySelector('.lablabels');
+    if (!box) return;
+    box.ontoggle = () => (labLabelsOpen = box.open);
+    const said = el.querySelector('#labsaid');
+    // Every change goes to the library, then the card reloads so the menus show it too.
+    const save = async (path, init) => {
+      said.textContent = 'Saving…';
+      try { await api(path, init); await loadLab(); el.querySelector('#labsaid').textContent = 'Saved.'; }
+      catch (e) { said.textContent = ''; alert(e.message); }
+    };
+    const labels = labData.labels || [];
+    box.querySelectorAll('[data-label]').forEach((li, i) => {
+      const id = li.dataset.label;
+      const at = `${LAB_LABELS}/${encodeURIComponent(id)}`;
+      li.querySelector('[data-label-text]').onchange = (e) => save(at, { method: 'PATCH', body: JSON.stringify({ text: e.target.value }) });
+      li.querySelector('[data-label-tone]').onchange = (e) => save(at, { method: 'PATCH', body: JSON.stringify({ tone: e.target.value }) });
+      // Moving swaps places with the neighbour j: each takes the other's place in the order. Two
+      // labels can only share a place if something went wrong, and then this one goes just past it.
+      const swap = async (j) => {
+        const other = labels[j];
+        if (!other) return;
+        const mine = labels[i].sort;
+        const myNewPlace = mine === other.sort ? other.sort + (j < i ? -1 : 1) : other.sort;
+        const theirNewPlace = mine === other.sort ? other.sort : mine;
+        said.textContent = 'Saving…';
+        try {
+          await api(at, { method: 'PATCH', body: JSON.stringify({ sort: myNewPlace }) });
+          await api(`${LAB_LABELS}/${encodeURIComponent(other.id)}`, { method: 'PATCH', body: JSON.stringify({ sort: theirNewPlace }) });
+          await loadLab();
+          el.querySelector('#labsaid').textContent = 'Saved.';
+        } catch (e) { said.textContent = ''; alert(e.message); }
+      };
+      li.querySelector('[data-label-up]').onclick = () => swap(i - 1);
+      li.querySelector('[data-label-down]').onclick = () => swap(i + 1);
+      li.querySelector('[data-label-delete]').onclick = () => {
+        const name = labels[i]?.text || id;
+        if (confirm(`Delete the label “${name}”? Tests wearing it go back to the label their build gave them.`)) save(at, { method: 'DELETE' });
+      };
+    });
+    box.querySelector('[data-new-label]').onclick = () => {
+      const text = box.querySelector('[data-new-label-text]').value;
+      save(LAB_LABELS, { method: 'POST', body: JSON.stringify({ text, tone: box.querySelector('[data-new-label-tone]').value }) });
+    };
   }
 
   function paintLink() {
