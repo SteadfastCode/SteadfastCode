@@ -171,7 +171,12 @@
   .lablabel-list li, .lablabel-new { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .lablabel-list input, .lablabel-new input { flex: 1 1 12rem; width: auto; min-width: 0; }
   .lablabel-list select, .lablabel-new select { width: auto; }
-  .labchip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.85rem; white-space: nowrap; }
+  .labchip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.85rem; white-space: nowrap; background: none; font-family: inherit; }
+  /* On a test: every label as a chip to tap; one it wears is filled, with a tick, not just coloured. */
+  .labchips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  button.labchip { cursor: pointer; min-height: 32px; opacity: 0.75; }
+  button.labchip.on { opacity: 1; font-weight: 600; background: color-mix(in srgb, currentColor 16%, transparent); }
+  button.labchip:hover { opacity: 1; }
   .labchip.tone-green { color: #1e7f4c; }
   .labchip.tone-gold { color: #7d5410; }
   .labchip.tone-blue { color: #1d5fa8; }

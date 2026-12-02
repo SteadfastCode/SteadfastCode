@@ -1302,13 +1302,16 @@ export async function mountProject(o) {
     labKey = key;
     const base = url.replace(/\/+$/, '');
     const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
-    const labels = labData.labels?.length ? labData.labels : [{ id: 'rough', text: 'Rough, still changing' }, { id: 'ready', text: 'Ready for your eyes' }];
-    // A test wearing a label the library no longer has keeps it in the menu, so the menu never lies.
-    const optionsFor = (status) => (labels.some((l) => l.id === status) ? labels : [...labels, { id: status, text: status }])
-      .map((l) => `<option value="${esc(l.id)}"${status === l.id ? ' selected' : ''}>${esc(l.text)}</option>`).join('');
+    const labels = labData.labels?.length ? labData.labels : [{ id: 'rough', text: 'Rough, still changing', tone: 'gold' }, { id: 'ready', text: 'Ready for your eyes', tone: 'green' }];
+    // Every label in the library as a chip a test can wear, like a tag: filled while it does.
+    // aria-pressed says so to a screen reader; the fill and a ✓ say it to the eye.
+    const chipsFor = (t) => labels.map((l) => {
+      const on = (t.labels || []).includes(l.id);
+      return `<button type="button" class="labchip tone-${esc(l.tone)}${on ? ' on' : ''}" data-lab-label="${esc(l.id)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(l.text)}</button>`;
+    }).join('');
     const rows = labData.tests.map((t) => `<li class="labtest" data-folder="${esc(t.folder)}">
         <label class="check"><input type="checkbox" data-lab-shown${t.shown ? ' checked' : ''}> <b>${esc(t.name)}</b></label>
-        <span class="labmeta"><select data-lab-status aria-label="Label on ${esc(t.name)}">${optionsFor(t.status)}</select>
+        <span class="labmeta"><span class="labchips" role="group" aria-label="Labels on ${esc(t.name)}">${chipsFor(t)}</span>
         <span class="muted">${t.updated ? `updated ${esc(day(t.updated))}` : ''}${t.changed ? ' · <button type="button" class="linkish" data-lab-reset>back to the build’s</button>' : ''}</span>
         <a href="${esc(base)}/${esc(t.folder)}/" target="_blank" rel="noopener">Open</a>${inAppButton(`${base}/${t.folder}/`)}</span>
       </li>`).join('');
@@ -1327,7 +1330,17 @@ export async function mountProject(o) {
     el.querySelectorAll('.labtest').forEach((li) => {
       const folder = li.dataset.folder;
       li.querySelector('[data-lab-shown]').onchange = (e) => send(folder, { shown: e.target.checked });
-      li.querySelector('[data-lab-status]').onchange = (e) => send(folder, { status: e.target.value });
+      // A tap puts the label on or takes it off; the test's whole list is sent, in the library's order.
+      const test = labData.tests.find((x) => x.folder === folder);
+      li.querySelectorAll('[data-lab-label]').forEach((chip) => {
+        chip.onclick = () => {
+          const id = chip.dataset.labLabel;
+          const now = new Set(test?.labels || []);
+          if (now.has(id)) now.delete(id); else now.add(id);
+          if (labData.oneLabelOnly && now.size > 1) { alert('Several labels on a test needs migration 0027 on the database first.'); return; }
+          send(folder, { labels: labels.map((l) => l.id).filter((x) => now.has(x)) });
+        };
+      });
       const reset = li.querySelector('[data-lab-reset]');
       if (reset) reset.onclick = () => send(folder, { reset: true });
     });
