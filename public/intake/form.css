@@ -197,6 +197,35 @@
   /* Moving cards (2026-11-24): a grip at the top right of every card, on both sides (project.js). */
   .card.has-grip { position: relative; }
   .card.has-grip > :first-child:not(.cardgrip) { padding-right: 34px; }
+  body.painting .card.has-paint > :first-child:not(.cardgrip) { padding-right: 70px; }
+  /* Card colors (2026-12-01): a paint can left of the grip, a palette under it. Each tone is mixed
+     into the card's own background and border, so it stays quiet in either theme and the words on
+     it read the same; a touch stronger in dark, where a small tint barely shows. */
+  .cardpaint { display: none; }
+  body.painting .cardpaint { display: grid; }
+  .cardpaint { position: absolute; top: 8px; right: 40px; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+  /* The board tools button (2026-12-01): bottom right, just above the build bar (project.js measures
+     it); its menu opens upward. With the contract slid in over the page it moves left of it, and on a
+     phone, where the contract covers the page, it steps aside. */
+  .boardfab { position: fixed; right: 20px; bottom: 76px; z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  @media (max-width: 1239px) { body.cpane-open .boardfab { right: 476px; } }
+  @media (max-width: 600px) { body.cpane-open .boardfab { display: none; } }
+  .boardfab-main { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--ink); box-shadow: 0 6px 18px -6px rgb(0 0 0 / .45); }
+  .boardmenu { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px -12px rgb(0 0 0 / .45); }
+  .boardmenu[hidden] { display: none; }
+  .boardmenu button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; white-space: nowrap; }
+  .boardmenu button[aria-pressed="true"] { background: var(--hover); color: var(--accent); font-weight: 600; }
+  .cardpaint:not(:disabled):hover, .cardpaint[aria-expanded="true"] { background: var(--hover); border-color: transparent; color: var(--ink); }
+  .card.palette-open { z-index: 5; }
+  .cardpalette { position: fixed; z-index: 20; display: grid; grid-template-columns: repeat(3, 28px); gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px -12px rgb(0 0 0 / .45); }
+  .cardpalette .swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: color-mix(in srgb, var(--tint, var(--card)) 45%, var(--card)); }
+  .cardpalette .swatch.none { background: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%), var(--card); }
+  .cardpalette .swatch[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [data-tone="blue"] { --tint: #4a78b8; } [data-tone="teal"] { --tint: #3a8f8a; } [data-tone="green"] { --tint: #55905a; } [data-tone="olive"] { --tint: #8c8a44; }
+  [data-tone="amber"] { --tint: #b5843a; } [data-tone="rust"] { --tint: #b0644a; } [data-tone="rose"] { --tint: #ad5d7a; } [data-tone="violet"] { --tint: #7b67b0; }
+  .card[data-tone] { background: color-mix(in srgb, var(--tint) 8%, var(--card)); border-color: color-mix(in srgb, var(--tint) 32%, var(--line)); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card[data-tone] { background: color-mix(in srgb, var(--tint) 11%, var(--card)); border-color: color-mix(in srgb, var(--tint) 36%, var(--line)); } }
+  :root[data-theme="dark"] .card[data-tone] { background: color-mix(in srgb, var(--tint) 11%, var(--card)); border-color: color-mix(in srgb, var(--tint) 36%, var(--line)); }
   .cardgrip { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: grab; touch-action: none; }
   .cardgrip:not(:disabled):hover { background: var(--hover); border-color: transparent; color: var(--ink); }
   .card.dragging { outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: 0 18px 40px -12px rgb(0 0 0 / .55); transform: rotate(.6deg); }

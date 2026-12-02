@@ -1782,6 +1782,101 @@ export async function mountProject(o) {
   // for each of the client's tabs. With the grip focused, the arrow keys move the card a place.
   // Once arranged, the whole-page layout keeps that order (layoutMasonry). "Reset card order" in the
   // page tools hands it back. The contract tab keeps its own layout and has no grips.
+  // Card colors (Daniel, 2026-12-01), his page only: a paint can left of the grip opens a palette of
+  // muted tones, there to tell cards apart at a glance rather than to decorate. Kept in this browser
+  // by card, so a card has its color on every project. The tones themselves are in form.css.
+  const TONES = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['olive', 'Olive'], ['amber', 'Amber'], ['rust', 'Rust'], ['rose', 'Rose'], ['violet', 'Violet']];
+  const PAINT = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 7.5 7 3l5.5 5.5L8 13z"/><path d="M5 1.8 7 3"/><path d="M3.2 8.2h8.6"/><path d="M13.6 10.2c.7 1 1.1 1.7 1.1 2.2a1.1 1.1 0 0 1-2.2 0c0-.5.4-1.2 1.1-2.2z" fill="currentColor"/></svg>';
+  const colorKey = 'cardColors:admin';
+  const cardColors = () => { try { const v = JSON.parse(localStorage.getItem(colorKey) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+  function setCardColor(card, tone) {
+    const all = cardColors();
+    if (tone) all[cardKey(card)] = tone; else delete all[cardKey(card)];
+    store(colorKey, Object.keys(all).length ? JSON.stringify(all) : null);
+    if (tone) card.dataset.tone = tone; else delete card.dataset.tone;
+  }
+  // One palette at a time, on the page rather than in the card: some cards redraw their insides every
+  // couple of seconds (the status card), which would take a palette in them along. It sits under the
+  // paint can that opened it and follows it while the page scrolls or the cards move.
+  let palette = null;
+  function closePalettes() {
+    if (!palette) return;
+    palette.card.classList.remove('palette-open');
+    palette.card.querySelector('.cardpaint')?.setAttribute('aria-expanded', 'false');
+    palette.remove();
+    palette = null;
+    removeEventListener('scroll', placePalette, true);
+    removeEventListener('resize', placePalette);
+  }
+  function placePalette() {
+    const can = palette?.card.querySelector('.cardpaint');
+    if (!can || !palette.card.isConnected) { closePalettes(); return; }
+    const r = can.getBoundingClientRect();
+    palette.style.top = `${Math.round(r.bottom + 6)}px`;
+    palette.style.left = `${Math.round(Math.max(8, Math.min(r.right + 32 - palette.offsetWidth, innerWidth - palette.offsetWidth - 8)))}px`;
+  }
+  function openPalette(button) {
+    const card = button.closest('.card');
+    const again = palette?.card === card;
+    closePalettes();
+    if (again) return;
+    const now = card.dataset.tone || '';
+    palette = document.createElement('div');
+    palette.className = 'cardpalette';
+    palette.card = card;
+    palette.setAttribute('role', 'group');
+    palette.setAttribute('aria-label', 'Card color');
+    palette.innerHTML = [['', 'None'], ...TONES].map(([tone, name]) => `<button type="button" class="swatch${tone ? '' : ' none'}" data-tone-pick="${tone}" ${tone ? `data-tone="${tone}" ` : ''}aria-label="${name}" title="${name}" aria-pressed="${now === tone}"></button>`).join('');
+    palette.addEventListener('click', (e) => {
+      const pick = e.target.closest('[data-tone-pick]');
+      if (!pick) return;
+      setCardColor(card, pick.dataset.tonePick);
+      closePalettes();
+      card.querySelector('.cardpaint')?.focus();
+    });
+    document.body.appendChild(palette);
+    card.classList.add('palette-open');
+    button.setAttribute('aria-expanded', 'true');
+    placePalette();
+    addEventListener('scroll', placePalette, true);
+    addEventListener('resize', placePalette);
+    palette.querySelector('[aria-pressed="true"]')?.focus();
+  }
+
+  // The paint cans show only while painting is on, from the board tools button (Daniel, 2026-12-01):
+  // a round button at the bottom left whose menu's first option is the paint can. Off, the headers are
+  // as they were and the colors stay. Remembered in this browser.
+  const BOARD = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/></svg>';
+  const painting = () => document.body.classList.contains('painting');
+  function setPainting(on) {
+    document.body.classList.toggle('painting', on);
+    store('cardPainting', on ? '1' : null);
+    if (!on) closePalettes();
+    document.querySelector('#boardfab [data-board="paint"]')?.setAttribute('aria-pressed', String(on));
+  }
+  function mountBoardFab() {
+    if (!admin || document.getElementById('boardfab')) return;
+    const fab = document.createElement('div');
+    fab.id = 'boardfab';
+    fab.className = 'boardfab';
+    fab.innerHTML = `<div class="boardmenu" id="boardmenu" hidden>
+        <button type="button" data-board="paint" aria-pressed="${painting()}">${PAINT}<span>Card colors</span></button>
+      </div>
+      <button type="button" class="boardfab-main" aria-label="Board tools" aria-expanded="false" aria-controls="boardmenu" title="Board tools">${BOARD}</button>`;
+    const menu = fab.querySelector('.boardmenu'), main = fab.querySelector('.boardfab-main');
+    const show = (open) => { menu.hidden = !open; main.setAttribute('aria-expanded', String(open)); };
+    main.onclick = () => show(menu.hidden);
+    fab.querySelector('[data-board="paint"]').onclick = () => { setPainting(!painting()); show(false); main.focus(); };
+    document.addEventListener('click', (e) => { if (!fab.contains(e.target)) show(false); });
+    fab.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { show(false); main.focus(); } });
+    document.body.appendChild(fab);
+    // Just above the build bar, however tall it wraps (and 20px up when there's no bar).
+    const lift = () => { const h = bar.hidden || getComputedStyle(bar).display === 'none' ? 0 : bar.getBoundingClientRect().height; fab.style.bottom = `${Math.round(h) + 16}px`; };
+    lift();
+    if (window.ResizeObserver) new ResizeObserver(lift).observe(bar);
+    new MutationObserver(lift).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
   const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></g></svg>';
   let draggedCard = null;
   const cardKey = (el) => el.dataset.card || el.id;
@@ -1857,6 +1952,25 @@ export async function mountProject(o) {
       grip.innerHTML = GRIP;
       host.append(grip);
       card.classList.add('has-grip');
+      if (admin) {
+        const paint = document.createElement('button');
+        paint.type = 'button';
+        paint.className = 'cardpaint';
+        paint.setAttribute('aria-label', 'Card color');
+        paint.setAttribute('aria-expanded', 'false');
+        paint.title = 'Card color';
+        paint.innerHTML = PAINT;
+        grip.before(paint);
+        card.classList.add('has-paint');
+      }
+    }
+    // A card redrawn by render() is a new element: it takes its color again here.
+    if (admin) {
+      const colors = cardColors();
+      for (const card of movableCards()) {
+        const tone = TONES.some(([t]) => t === colors[cardKey(card)]) ? colors[cardKey(card)] : '';
+        if ((card.dataset.tone || '') !== tone) { if (tone) card.dataset.tone = tone; else delete card.dataset.tone; }
+      }
     }
     const tools = admin ? document.querySelector('.head-tools') : document.getElementById('pagetools');
     if (!tools) return;
@@ -1880,7 +1994,19 @@ export async function mountProject(o) {
     watch.observe(root, { childList: true, subtree: true });
     signal.addEventListener('abort', () => watch.disconnect());
     // A grip inside a <summary> mustn't open or close the card.
-    root.addEventListener('click', (e) => { if (e.target.closest('.cardgrip')) e.preventDefault(); }, { signal });
+    // A grip, a paint can or a palette inside a <summary> mustn't open or close the card.
+    root.addEventListener('click', (e) => {
+      if (e.target.closest('.cardgrip, .cardpaint')) e.preventDefault();
+      const paint = e.target.closest('.cardpaint');
+      if (paint) openPalette(paint);
+    }, { signal });
+    document.addEventListener('click', (e) => { if (palette && !palette.contains(e.target) && !e.target.closest('.cardpaint')) closePalettes(); }, { signal });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !palette) return;
+      const card = palette.card;
+      closePalettes();
+      card.querySelector('.cardpaint')?.focus();
+    }, { signal });
     // Up and down move a card a place in its column; on the whole page, left and right move it to the
     // next column over, at about the same height.
     root.addEventListener('keydown', (e) => {
@@ -2020,6 +2146,8 @@ export async function mountProject(o) {
   const THEME_LABEL = { auto: 'Auto', light: 'Light', dark: 'Dark' };
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* storage blocked: it lasts until the page is left */ } };
+  // Daniel's board tools button, and whether the paint cans are showing (cards in the reader's order, above).
+  if (admin) { document.body.classList.toggle('painting', stored('cardPainting') === '1'); mountBoardFab(); }
   const currentTheme = () => (THEMES.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'auto');
   const gridLayout = () => stored('clientLayout') === 'grid';
 
@@ -2964,6 +3092,8 @@ export async function mountProject(o) {
       const cols = root.parentNode;
       if (cols?.classList.contains('cols')) { cols.parentNode.insertBefore(root, cols); cols.remove(); }
       document.getElementById('cfab')?.remove();
+      document.getElementById('boardfab')?.remove();
+      closePalettes();
       document.body.classList.remove('cpane-open', 'has-cpane');
     }
   }
