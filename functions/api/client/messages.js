@@ -12,7 +12,8 @@ export async function onRequestGet({ request, env, data }) {
 export async function onRequestPost({ request, env, data }) {
   const m = cleanMessage(await request.json().catch(() => null));
   if (m.error) return json({ error: m.error }, 400);
-  const name = (JSON.parse(data.project.answers).contactName || '').trim();
-  await addMessage(env, data.project.id, 'client', name, m.text);
+  // Signed with the person whose link this is; a shared link, as before, with the project's contact.
+  const name = data.person?.name || (JSON.parse(data.project.answers).contactName || '').trim();
+  await addMessage(env, data.project.id, 'client', name, m.text, data.person ? { personId: data.person.id } : null);
   return json({ messages: await thread(env, data.project.id, 'client') });
 }

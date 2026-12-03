@@ -86,6 +86,9 @@ const v = Date.now().toString(36);
     name: string | null;
     body: string;
     read_at: string | null;
+    /** 'feedback' when it was sent from a lab page, and the page it came from. */
+    kind?: string | null;
+    origin?: string | null;
     /** The change request this message became, if it did (server/requests.js). */
     request?: ChangeRequest;
   };
@@ -349,13 +352,19 @@ const v = Date.now().toString(36);
     });
   }
 
+  /** "Feedback · Halo picker" on a message sent from a client's lab page (functions/api/lab/feedback.js). */
+  function feedbackChip(message: Message): string {
+    if (message.kind !== 'feedback') return '';
+    return ` <span class="feedback-chip">Feedback${message.origin ? ' · ' + escapeHtml(message.origin) : ''}</span>`;
+  }
+
   /** One message: his on the right, theirs on the left. */
   function messageHtml(message: Message): string {
     const mine = message.sender === 'daniel';
     const who = mine ? 'You' : escapeHtml(message.name || 'Client');
     // Only his own messages say "read": theirs are read by the time they are on his screen.
     const read = mine && message.read_at ? ' <span class="muted">· read</span>' : '';
-    return `<li class="msg ${mine ? 'mine' : 'theirs'}"><div class="meta"><b>${who}</b> <span class="muted">${escapeHtml(ago(message.at))}</span>${read}</div><div class="body">${escapeHtml(message.body)}</div>${requestHtml(message, mine)}</li>`;
+    return `<li class="msg ${mine ? 'mine' : 'theirs'}"><div class="meta"><b>${who}</b> <span class="muted">${escapeHtml(ago(message.at))}</span>${feedbackChip(message)}${read}</div><div class="body">${escapeHtml(message.body)}</div>${requestHtml(message, mine)}</li>`;
   }
 
   /** Under a message: its request's card, or, on one of theirs that isn't a request yet, the way to make it one. */

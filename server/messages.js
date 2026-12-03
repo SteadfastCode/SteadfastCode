@@ -26,24 +26,34 @@ export async function unreadFor(env, projectId, side) {
 export async function thread(env, projectId, side, { markRead = true } = {}) {
   const from = side === 'daniel' ? 'client' : 'daniel';
   if (markRead) await env.INTAKE.prepare('UPDATE messages SET read_at = ? WHERE project_id = ? AND sender = ? AND read_at IS NULL').bind(new Date().toISOString(), projectId, from).run();
-  const { results } = await env.INTAKE.prepare('SELECT id, at, sender, name, body, read_at FROM messages WHERE project_id = ? ORDER BY id LIMIT 500').bind(projectId).all();
+  // SELECT *: kind and origin come from a later migration (0028), and the thread must read without it.
+  const { results: rows } = await env.INTAKE.prepare('SELECT * FROM messages WHERE project_id = ? ORDER BY id LIMIT 500').bind(projectId).all();
+  // kind 'feedback' and origin: sent from a lab page, and which one (functions/api/lab/feedback.js).
+  const results = rows.map((m) => ({ id: m.id, at: m.at, sender: m.sender, name: m.name, body: m.body, read_at: m.read_at, kind: m.kind ?? null, origin: m.origin ?? null }));
   // A message that became a change request carries it (server/requests.js), so its card shows here.
   return withRequests(env, projectId, results);
 }
 
-export async function addMessage(env, projectId, sender, name, text) {
+/**
+ * Adds a message. `from` says more about a client's message once people exist (migration 0028):
+ * which person wrote it, and for feedback sent from a lab page, that it is feedback and from where.
+ */
+export async function addMessage(env, projectId, sender, name, text, from = null) {
   const at = new Date().toISOString();
-  const r = await env.INTAKE.prepare('INSERT INTO messages (project_id, at, sender, name, body) VALUES (?, ?, ?, ?, ?)').bind(projectId, at, sender, name || null, text).run();
+  const r = from
+    ? await env.INTAKE.prepare('INSERT INTO messages (project_id, at, sender, name, body, person_id, kind, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(projectId, at, sender, name || null, text, from.personId ?? null, from.kind ?? null, from.origin ?? null).run()
+    : await env.INTAKE.prepare('INSERT INTO messages (project_id, at, sender, name, body) VALUES (?, ?, ?, ?, ?)').bind(projectId, at, sender, name || null, text).run();
   return { id: r.meta?.last_row_id ?? null, at };
 }
 
 /**
- * A link that works today for emailing the client: the newest one that is still live, or, when
+ * A link that works today for emailing the client: the newest shared one (not one person's own,
+ * migration 0028) that is still live, or, when
  * none is (expired, revoked, or made before links were kept), a new one. Older links keep working.
  * Shared by "Email me my link" and Daniel's replies, so neither ever emails a dead link.
  */
 export async function tokenForEmail(env, projectId, now = new Date()) {
-  const live = await env.INTAKE.prepare('SELECT token_enc FROM client_links WHERE project_id = ? AND revoked_at IS NULL AND expires_at > ? AND token_enc IS NOT NULL ORDER BY created_at DESC LIMIT 1').bind(projectId, now.toISOString()).first();
+  const live = await env.INTAKE.prepare('SELECT token_enc FROM client_links WHERE project_id = ? AND person_id IS NULL AND revoked_at IS NULL AND expires_at > ? AND token_enc IS NOT NULL ORDER BY created_at DESC LIMIT 1').bind(projectId, now.toISOString()).first();
   const kept = live ? await openToken(env, live.token_enc) : null;
   if (kept) return kept;
   const token = newToken();

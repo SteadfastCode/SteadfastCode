@@ -2,6 +2,7 @@
 // token comes as a bearer header; image GETs may carry it as ?t= because an <img> can't send headers.
 // Writes only from this site's own pages. Not behind Cloudflare Access: the link is the login.
 import { hashToken, LINK_DAYS, verifyViewPass } from '../../../server/client.js';
+import { findPerson } from '../../../server/people.js';
 
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -36,6 +37,9 @@ export async function onRequest(context) {
   if (!adminView && (!link.last_used_at || Date.parse(now) - Date.parse(link.last_used_at) > 60_000)) {
     await env.INTAKE.prepare('UPDATE client_links SET last_used_at = ? WHERE id = ?').bind(now, link.id).run();
   }
+  // A link that is one person's (2026-12-03, server/people.js): who they are rides along, so their
+  // messages carry their name. A removed person's links were turned off when they were removed.
+  context.data.person = link.person_id ? await findPerson(env, project.id, link.person_id) : null;
   context.data.link = link;
   context.data.adminView = adminView;
   context.data.project = project;

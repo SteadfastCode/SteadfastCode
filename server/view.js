@@ -13,6 +13,7 @@ import { agreementState } from './agreement.js';
 import { careState } from './care.js';
 import { unreadFor } from './messages.js';
 import { visitsState, careRow, contractWantsCfAnalytics } from './visits.js';
+import { listPeople, signLabPass } from './people.js';
 
 export const PRESENCE_SECONDS = 12;
 
@@ -49,7 +50,7 @@ async function linkUrl(env, sealed) {
   return token ? `https://steadfastcode.tech/client#${token}` : null;
 }
 
-export async function projectView(env, p, { mode }) {
+export async function projectView(env, p, { mode, person = null, link: openedWith = null }) {
   const answers = JSON.parse(p.answers);
   const db = env.INTAKE;
   const since = new Date(Date.now() - PRESENCE_SECONDS * 1000).toISOString();
@@ -59,7 +60,7 @@ export async function projectView(env, p, { mode }) {
     db.prepare('SELECT at, who, what FROM project_events WHERE project_id = ? ORDER BY id DESC LIMIT 20').bind(p.id).all(),
     db.prepare('SELECT who, name, field FROM presence WHERE project_id = ? AND at > ? AND who != ?').bind(p.id, since, mode === 'admin' ? 'daniel' : 'client').all(),
     db.prepare('SELECT finished_at FROM builds WHERE project_id = ? AND ok = 1 ORDER BY finished_at DESC LIMIT 1').bind(p.id).first(),
-    mode === 'admin' ? db.prepare('SELECT created_at, expires_at, last_used_at, token_enc FROM client_links WHERE project_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(p.id, new Date().toISOString()).first() : null,
+    mode === 'admin' ? db.prepare('SELECT created_at, expires_at, last_used_at, token_enc FROM client_links WHERE project_id = ? AND person_id IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(p.id, new Date().toISOString()).first() : null,
     // Daniel's pane also gets the whole contract and the library (2026-11-17); the client only the text to sign.
     agreementState(env, p, { catalog: mode === 'admin' }),
     careState(env, p, mode),
@@ -117,6 +118,13 @@ export async function projectView(env, p, { mode }) {
     // Daniel sees every flag; the client only learns that a bigger ask of theirs went to him.
     reviewNeeded: mode === 'admin' ? reviewList(p) : undefined,
     askedDaniel: mode === 'admin' ? undefined : reviewList(p).some((x) => flagKind(x) === 'ask'),
+    // The people on the client's side (2026-12-03, server/people.js). Daniel sees emails and roles;
+    // the client sees names, who they are here as (`me`, null on the shared link), and whether they
+    // may add people. `labPass` lets the lab page they open from here send feedback as them; it is
+    // signed for the link this page was opened with.
+    people: (await listPeople(env, p.id)).map((x) => (mode === 'admin' ? { id: x.id, name: x.name, email: x.email, role: x.role } : { id: x.id, name: x.name })),
+    me: mode === 'admin' ? undefined : person ? { id: person.id, name: person.name, email: person.email ?? null, role: person.role } : null,
+    labPass: mode === 'admin' || !openedWith || !answers.labUrl ? undefined : await signLabPass(env, openedWith.id),
     // Visit counts (2026-11-26, server/visits.js): while there's a care plan, and 90 days after one ends.
     visits: visitsState(careForVisits),
     // Cloudflare's own Web Analytics (2026-11-26): Daniel's switch, or the contract line that sets it.

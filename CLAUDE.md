@@ -25,6 +25,16 @@ under `docs/research/` and `docs/hosting.md`.
 - **One web font** (Roboto Slab variable, latin subset, self-hosted and preloaded from the layout);
   body text is the system font. The look — navy-to-black gradient, blue-glow cards, orange buttons,
   cyan accents — lives in `src/styles/global.css` and carries over from the original site.
+- **People on a client's side** (2026-12-03, `server/people.js`, `migrations/0028_people.sql`): a
+  project can list the people who share its link. The shared link then opens on "Who's here?", and
+  a name leads to that person's own link (`client_links.person_id`), which they bookmark; their
+  messages carry their name. A name tag, not a login. Daniel keeps the list on the Client links
+  card; a person with role `admin` can add people from the client page. Routes:
+  `functions/api/client/people/`, `functions/api/admin/projects/[id]/people/`.
+- **Feedback from a lab page** (2026-12-03): `functions/api/lab/feedback.js` is public and takes a
+  signed pass instead of a link's token (`signLabPass`; "Open the lab" on the client page hands it
+  over as `#fb=`). It writes a message with `kind = 'feedback'` and `origin` (the lab page's name),
+  shown as a chip in both threads. The button itself lives in each client repo's `lab/lib/`.
 - **The leads board, `/admin/leads`** (2026-11-03): every lead in the `leads` table, three kinds on one
   board: `inbound` (came to us: the contact form, later Front Desk), `prospect` (a business, church
   or nonprofit Daniel goes to) and `partner` (a chamber, network or referral source). Pipeline

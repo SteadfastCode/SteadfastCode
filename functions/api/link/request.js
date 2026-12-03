@@ -4,6 +4,7 @@
 // client. A link that still works is sent again (it's kept encrypted, server/client.js); otherwise
 // a new one is made, and older links keep working. One email per project every 10 minutes.
 import { tokenForEmail } from '../../../server/messages.js';
+import { tokenForPerson } from '../../../server/people.js';
 import { logEvent } from '../../../server/view.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -26,6 +27,16 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const token = await tokenForEmail(env, p.id, now);
     const a = JSON.parse(p.answers);
     links.push({ id: p.id, business: a.businessName || 'your website', name: (a.contactName || '').split(' ')[0], url: `${url.origin}/client#${token}` });
+  }
+  // Someone on a project's team who gave their own email (2026-12-03, server/people.js) gets their
+  // own link, under the same ten-minute limit. Before migration 0028 there is nobody to find.
+  const people = await env.INTAKE.prepare("SELECT pe.id, pe.name, pe.project_id, p.answers FROM people pe JOIN projects p ON p.id = pe.project_id WHERE pe.removed_at IS NULL AND p.status != 'closed' AND pe.email = ? LIMIT 3").bind(email).all().catch(() => ({ results: [] }));
+  for (const person of people.results ?? []) {
+    if (links.some((l) => l.id === person.project_id)) continue;
+    const recent = await env.INTAKE.prepare("SELECT 1 FROM project_events WHERE project_id = ? AND what = 'Emailed the client their link' AND at > ?").bind(person.project_id, since).first();
+    if (recent) continue;
+    const token = await tokenForPerson(env, person.project_id, person.id, now);
+    links.push({ id: person.project_id, business: JSON.parse(person.answers).businessName || 'your website', name: person.name.split(' ')[0], url: `${url.origin}/client#${token}` });
   }
   if (!links.length) return json(SAME);
   // Logged before the send: the ten-minute limit holds even when Resend is down, and a match answers

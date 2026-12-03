@@ -174,7 +174,7 @@ export async function mountProject(o) {
   let tab = (() => { try { return sessionStorage.getItem('clientTab') || ''; } catch { return ''; } })();
   const fixTab = () => { const ts = clientTabs(); if (ts.length && !ts.some(([id]) => id === tab)) tab = ts[0][0]; };
   const tabbed = () => clientTabs().length > 0;
-  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? '' : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}|`) + `visits:${P.visits?.mode || ''}|` + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
+  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? '' : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}|`) + `visits:${P.visits?.mode || ''}|` + (admin ? '' : `people:${(P.people || []).length ? 1 : 0}:${P.me?.id || ''}|`) + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
   // What each tab shows. Daniel's page has everything; so does the client's planning tab before signing.
   const parts = () => {
     // Daniel's messages live in /admin/inbox (2026-11-04); his project page links there.
@@ -314,7 +314,8 @@ export async function mountProject(o) {
     paintTabs();
     ensureDrawer();
     paintQuestions();
-    if (gated() && !tabbed()) return renderAgreement();
+    // The setting-up screen has no cards, but a shared link still asks who's here.
+    if (gated() && !tabbed()) { renderAgreement(); paintPeople(); return; }
     const show = parts();
     msgLoaded = false;
     // A redraw makes fresh, empty cards: everything that skips repainting when nothing changed starts over.
@@ -333,9 +334,11 @@ export async function mountProject(o) {
     root.innerHTML = `
       ${o.backHref ? `<p><a class="back" href="${o.backHref}"><span aria-hidden="true">‹</span> All projects</a></p>` : ''}
       <h1 id="title"></h1>
+      ${admin ? '' : '<p id="whoami" class="who-i-am" hidden></p>'}
       ${show.intro ? `<p class="muted">${closed() ? 'These are the details your site is built from. To change anything, big or small, send Daniel a message and he’ll take care of it.' : launched() ? 'Keep these up to date: what you change here goes onto your site on its own, usually within a few minutes.' : 'This is the same page Daniel is working from. Anything you type here saves on its own, and he sees it as you go.'}</p>` : ''}
       ${show.agreement ? `<div class="infocards">${info}</div>${agreementCards()}` : ''}
       ${show.status ? '<section class="card" id="status"></section>' : ''}
+      ${!admin && show.status && (P.people || []).length ? '<section class="card" id="peoplecard"></section>' : ''}
       ${admin ? `<details class="card qmenu" id="qmenu"${qOpen ? ' open' : ''}><summary><h2>Questions</h2><span class="muted" id="qcount"></span></summary><div id="qbody"></div></details>` : ''}
       ${!admin && tab === 'site' && P.change && !gated() ? '<section class="card" data-card="change"><h2>Change something</h2><p class="muted">New hours, new photos, different wording, a new page: start here, and you’ll see where each one stands.</p><p><button type="button" class="primary" data-make-change>Make a change</button></p></section>' : ''}
       ${show.request && notesField && !P.change ? `<section class="card" data-card="request"><h2>Request a change</h2><p class="muted">New pages, new features, a different layout: anything bigger than your details goes to Daniel, who gets back to you about it.</p>${fieldHtml(notesField)}</section>` : ''}
@@ -349,6 +352,7 @@ export async function mountProject(o) {
       ${show.link ? `<section class="card" id="signcard" hidden></section>
         <section class="card" id="linkscard"><h2>Client links</h2>
           <div id="linkcard"></div>
+          <div id="peoplelist"></div>
           <div id="sitelinks">${C.sections.flatMap((s) => s.fields).filter((f) => f.place === 'links' && applies(f)).map(fieldHtml).join('')}</div>
           <div id="intakeswitch"></div>
         </section>
@@ -751,7 +755,7 @@ export async function mountProject(o) {
     const box = list.closest('.drawer-thread') || (admin ? list : null);
     const atEnd = !list.dataset.shown || (box ? box.scrollHeight - box.scrollTop - box.clientHeight < 40 : innerHeight + scrollY >= document.documentElement.scrollHeight - 80);
     const mine = admin ? 'daniel' : 'client';
-    list.innerHTML = ms.length ? ms.map((m) => `<li class="msg ${m.sender === mine ? 'mine' : 'theirs'}"><div class="meta"><b>${m.sender === mine ? 'You' : esc(m.sender === 'daniel' ? 'Daniel' : m.name || 'Client')}</b> <span class="muted">${esc(ago(m.at))}</span>${m.sender === mine && m.read_at ? ' <span class="muted">· read</span>' : ''}</div><div class="body">${esc(m.body)}</div>${m.request ? requestCardHtml(currentRequest(m.request)) : ''}</li>`).join('') : `<li class="muted">No messages yet.${admin ? '' : ' Say hello!'}</li>`;
+    list.innerHTML = ms.length ? ms.map((m) => `<li class="msg ${m.sender === mine ? 'mine' : 'theirs'}"><div class="meta"><b>${m.sender === mine ? 'You' : esc(m.sender === 'daniel' ? 'Daniel' : m.name || 'Client')}</b> <span class="muted">${esc(ago(m.at))}</span>${feedbackChip(m)}${m.sender === mine && m.read_at ? ' <span class="muted">· read</span>' : ''}</div><div class="body">${esc(m.body)}</div>${m.request ? requestCardHtml(currentRequest(m.request)) : ''}</li>`).join('') : `<li class="muted">No messages yet.${admin ? '' : ' Say hello!'}</li>`;
     shownMessages = ms;
     shownRequestStates = requestStates();
     wireRequestButtons(list);
@@ -833,7 +837,7 @@ export async function mountProject(o) {
       ${P.buildNote && !building() ? `<p class="${P.failed ? 'error' : 'muted'}" style="white-space:pre-line">${esc(admin || !P.failed ? P.buildNote : 'The last build didn’t finish. Daniel can see what happened and will start it again.')}</p>` : ''}
       ${P.previewUrl ? `<p><a class="btn" href="${esc(liveUrl() || P.previewUrl)}" target="_blank" rel="noopener">${liveUrl() ? 'Open your site' : 'Open the preview'}</a>${admin ? inAppButton(liveUrl() || P.previewUrl) : ''}${admin && P.status === 'preview' ? ' <button type="button" id="fullrebuild">Full rebuild</button>' : ''}</p>` : ''}
       ${a.mockUrl && !P.previewUrl ? `<p><a class="btn" href="${esc(a.mockUrl)}" target="_blank" rel="noopener">Open the mock-up</a>${admin ? inAppButton(a.mockUrl) : ''} <span class="muted">${admin ? 'The first build starts from it.' : 'Your new site starts from this mock-up. Say what to change under Look and feel.'}</span></p>` : ''}
-      ${a.labUrl ? `<p><a class="btn" href="${esc(a.labUrl)}" target="_blank" rel="noopener">Open the lab</a>${admin ? inAppButton(a.labUrl) : ''} <span class="muted">${admin ? 'Pieces being tried out; the client sees this button too.' : 'Pieces of your new site being tried out before they go on the full site. Each one says how finished it is.'}</span></p>` : ''}
+      ${a.labUrl ? `<p><a class="btn" href="${esc(labHref())}" target="_blank" rel="noopener">Open the lab</a>${admin ? inAppButton(a.labUrl) : ''} <span class="muted">${admin ? 'Pieces being tried out; the client sees this button too.' : 'Pieces of your new site being tried out before they go on the full site. Every page there has a Feedback button.'}</span></p>` : ''}
       ${c.missing.length ? `<p class="muted">Needed to start a first version: ${c.missing.map((m) => esc(label(C.sections.flatMap((x) => x.fields).find((f) => f.id === m.id) ?? m))).join(', ')}.</p>` : ''}
       ${agreementLine()}
       ${admin ? `<p><button type="button" id="opencontract" aria-controls="cpane" aria-expanded="${cpaneOpen()}">${cpaneOpen() ? 'Hide the contract' : 'Show the contract'}</button></p>` : ''}
@@ -873,6 +877,7 @@ export async function mountProject(o) {
     if (admin) paintLaunch();
     if (admin) paintSign();
     if (admin) paintLink();
+    paintPeople();
     if (admin) paintLab();
     paintRequests();
     paintAssets();
@@ -3040,6 +3045,161 @@ export async function mountProject(o) {
     document.title = name ? `${name} - Steadfast Code Client Portal` : 'Steadfast Code Client Portal';
   }
 
+  // ---- people (2026-12-03, server/people.js) ----
+  // A client's team shares one link. When the project lists people, that link opens on "Who's
+  // here?"; choosing a name leads to that person's own link, which they can bookmark, and from then
+  // on their messages and lab feedback carry their name. It is a name tag, not a login.
+  //
+  // The client's page: the question, their name under the title with a way to change it, and
+  // a "Your team" card (their own email; adding people, for an admin).
+  // Daniel's page: the list on the Client links card, where he adds, removes and makes admins.
+
+  /** "Feedback · Halo picker" on a message that was sent from a lab page. */
+  function feedbackChip(message) {
+    if (message.kind !== 'feedback') return '';
+    return ` <span class="feedback-chip">Feedback${message.origin ? ' · ' + esc(message.origin) : ''}</span>`;
+  }
+
+  /** The lab's address. From the client's page it carries a pass, so feedback there is sent as them. */
+  function labHref() {
+    const url = P.answers.labUrl || '';
+    return !admin && P.labPass ? `${url.replace(/#.*$/, '')}#fb=${P.labPass}` : url;
+  }
+
+  // Daniel looking at their page as they see it is nobody on their team, and can't change anything.
+  const viewingAsClient = !!(o.headers && o.headers['x-admin-view']);
+  let whoDialog = null;
+
+  /** Opens "Who's here?". `mayClose` is false on the shared link, where a name has to be chosen. */
+  function askWhosHere(mayClose) {
+    if (!whoDialog) {
+      whoDialog = document.createElement('dialog');
+      whoDialog.className = 'whos-here';
+      whoDialog.setAttribute('aria-labelledby', 'whoshere-h');
+      document.body.append(whoDialog);
+      // Without a name there is nothing behind the question to go back to.
+      whoDialog.addEventListener('cancel', (event) => { if (whoDialog.dataset.mayClose !== '1') event.preventDefault(); });
+    }
+    whoDialog.dataset.mayClose = mayClose ? '1' : '';
+    const names = P.people.map((person) => `<li><button type="button" data-person="${esc(person.id)}"${P.me?.id === person.id ? ' aria-current="true"' : ''}>${esc(person.name)}</button></li>`).join('');
+    whoDialog.innerHTML = `<h2 id="whoshere-h">Who’s here?</h2>
+      <p class="muted">Choose your name. You’ll land on your own page, which you can bookmark.</p>
+      <ul class="whos-here-names">${names}</ul>
+      <p class="muted">Not on the list? Ask ${P.people.length ? 'an admin on your team or ' : ''}Daniel to add you.</p>
+      <p class="error" id="whoshere-said" role="status"></p>
+      ${mayClose ? '<p><button type="button" id="whoshere-close">Cancel</button></p>' : ''}`;
+    for (const button of whoDialog.querySelectorAll('[data-person]')) button.onclick = () => becomePerson(button.dataset.person);
+    const close = whoDialog.querySelector('#whoshere-close');
+    if (close) close.onclick = () => whoDialog.close();
+    if (!whoDialog.open) whoDialog.showModal();
+  }
+
+  /** Goes to the chosen person's own link. The page starts over there, as that person. */
+  async function becomePerson(personId) {
+    if (P.me?.id === personId) { whoDialog.close(); return; }
+    try {
+      const { token } = await api(`${routes.people}/${encodeURIComponent(personId)}/link`, { method: 'POST', body: '{}' });
+      location.hash = '#' + token;
+      location.reload();
+    } catch (error) {
+      whoDialog.querySelector('#whoshere-said').textContent = error.message;
+    }
+  }
+
+  /** Their name under the page's title, like a signed-in page, with the way to change it. */
+  function paintWhoIAm() {
+    const who = root.querySelector('#whoami');
+    if (!who) return;
+    who.hidden = !P.me;
+    if (!P.me || who.dataset.name === P.me.name) return;
+    who.dataset.name = P.me.name;
+    who.innerHTML = `Here as <b>${esc(P.me.name)}</b> <button type="button" id="notme">Not you?</button>`;
+    who.querySelector('#notme').onclick = () => askWhosHere(true);
+  }
+
+  /** The client's "Your team" card. */
+  function paintTeamCard() {
+    const card = root.querySelector('#peoplecard');
+    if (!card) return;
+    const key = JSON.stringify([P.people, P.me]);
+    if (card.dataset.key === key) return;
+    card.dataset.key = key;
+    const isAdmin = P.me?.role === 'admin';
+    card.innerHTML = `<h2>Your team</h2>
+      <p>${P.people.map((person) => esc(person.name)).join(', ')}</p>
+      ${P.me ? `<form id="myemail" class="inline-form"><label for="myemail-in">Your email</label><input type="email" id="myemail-in" autocomplete="email" value="${esc(P.me.email || '')}">
+        <button type="submit">Save</button> <span class="muted" id="myemail-said" role="status"></span>
+        <span class="help">With it, steadfastcode.tech/client can email you your own link if you lose it.</span></form>` : ''}
+      ${isAdmin ? `<form id="addperson" class="inline-form"><h3>Add someone</h3>
+        <label for="addperson-name">Name</label><input type="text" id="addperson-name" maxlength="60" required>
+        <label for="addperson-email">Email (optional)</label><input type="email" id="addperson-email">
+        <button type="submit">Add</button> <span class="muted" id="addperson-said" role="status"></span></form>` : ''}`;
+    const myEmail = card.querySelector('#myemail');
+    if (myEmail) myEmail.onsubmit = async (event) => {
+      event.preventDefault();
+      const said = card.querySelector('#myemail-said');
+      try {
+        await api(routes.people + '/me', { method: 'PATCH', body: JSON.stringify({ email: card.querySelector('#myemail-in').value }) });
+        said.textContent = 'Saved.';
+      } catch (error) { said.textContent = error.message; }
+    };
+    const addPerson = card.querySelector('#addperson');
+    if (addPerson) addPerson.onsubmit = async (event) => {
+      event.preventDefault();
+      const said = card.querySelector('#addperson-said');
+      try {
+        await api(routes.people, { method: 'POST', body: JSON.stringify({ name: card.querySelector('#addperson-name').value, email: card.querySelector('#addperson-email').value }) });
+        await refresh();
+      } catch (error) { said.textContent = error.message; }
+    };
+  }
+
+  /** Daniel's list, on the Client links card. */
+  function paintPeopleForDaniel() {
+    const list = root.querySelector('#peoplelist');
+    if (!list) return;
+    const people = P.people || [];
+    const key = JSON.stringify(people);
+    if (list.dataset.key === key) return;
+    list.dataset.key = key;
+    const row = (person) => `<li data-person="${esc(person.id)}"><b>${esc(person.name)}</b>${person.email ? ` <span class="muted">${esc(person.email)}</span>` : ''}
+      <label class="check"><input type="checkbox" data-admin${person.role === 'admin' ? ' checked' : ''}> Can add people</label>
+      <button type="button" data-remove>Remove</button></li>`;
+    list.innerHTML = `<h3>Their people</h3>
+      <p class="muted">${people.length ? 'Their link opens on “Who’s here?” and each name leads to that person’s own page. Messages and lab feedback carry the name.' : 'Nobody listed, so their link opens straight to the project and messages carry the contact’s name. Add the people who share it and the link asks who’s there.'}</p>
+      ${people.length ? `<ul class="people">${people.map(row).join('')}</ul>` : ''}
+      <form id="addperson" class="inline-form"><h4>Add someone</h4><label for="addperson-name">Name</label><input type="text" id="addperson-name" maxlength="60" required>
+        <label for="addperson-email">Email (optional)</label><input type="email" id="addperson-email">
+        <button type="submit">Add</button> <span class="muted" id="addperson-said" role="status"></span></form>`;
+    const said = list.querySelector('#addperson-said');
+    const show = (answer) => { P.people = answer.people; paintPeopleForDaniel(); };
+    list.querySelector('#addperson').onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        show(await api(routes.people, { method: 'POST', body: JSON.stringify({ name: list.querySelector('#addperson-name').value, email: list.querySelector('#addperson-email').value }) }));
+      } catch (error) { said.textContent = error.message; }
+    };
+    for (const item of list.querySelectorAll('li[data-person]')) {
+      const address = `${routes.people}/${encodeURIComponent(item.dataset.person)}`;
+      const name = item.querySelector('b').textContent;
+      item.querySelector('[data-admin]').onchange = async (event) => {
+        try { show(await api(address, { method: 'PATCH', body: JSON.stringify({ role: event.target.checked ? 'admin' : 'member' }) })); } catch (error) { said.textContent = error.message; }
+      };
+      item.querySelector('[data-remove]').onclick = async () => {
+        if (!confirm(`Remove ${name}? Their own page stops working. Their messages keep their name.`)) return;
+        try { show(await api(address, { method: 'DELETE' })); } catch (error) { said.textContent = error.message; }
+      };
+    }
+  }
+
+  function paintPeople() {
+    if (admin) return paintPeopleForDaniel();
+    paintWhoIAm();
+    paintTeamCard();
+    // The shared link, on a project that lists people: ask once who this is.
+    if (!viewingAsClient && (P.people || []).length && !P.me && !whoDialog?.open) askWhosHere(false);
+  }
+
   // ---- the other side's changes ----
   function apply(r) {
     const before = P ? shape() : null;
@@ -3048,7 +3208,7 @@ export async function mountProject(o) {
     nameTheTab();
     if (before !== shape()) return render();
     // On the setting-up screen there's nothing else to update.
-    if (gated() && !tabbed()) { ensureDrawer(); paintMessages(); return; }
+    if (gated() && !tabbed()) { ensureDrawer(); paintMessages(); paintPeople(); return; }
     for (const el of root.querySelectorAll('[data-f]')) {
       const f = el.dataset.f;
       if (el.contains(document.activeElement) || f in pending || Date.now() - (localEditAt[f] || 0) < 4000) continue;
