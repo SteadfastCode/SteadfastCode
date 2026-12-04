@@ -31,10 +31,11 @@ under `docs/research/` and `docs/hosting.md`.
   messages carry their name. A name tag, not a login. Daniel keeps the list on the Client links
   card; a person with role `admin` can add people from the client page. Routes:
   `functions/api/client/people/`, `functions/api/admin/projects/[id]/people/`.
-- **Feedback from a lab page** (2026-12-03): `functions/api/lab/feedback.js` is public and takes a
-  signed pass instead of a link's token (`signLabPass`; "Open the lab" on the client page hands it
-  over as `#fb=`). It writes a message with `kind = 'feedback'` and `origin` (the lab page's name),
-  shown as a chip in both threads. The button itself lives in each client repo's `lab/lib/`.
+- **Feedback from a lab page** (2026-12-03): `functions/api/lab/feedback.js` is public and takes the
+  client link's own token, which the lab's address carries as `#fb=` (one ID for a person's page and
+  their lab; "Open the lab" on the client page and the Client links card both hand it over). It
+  writes a message with `kind = 'feedback'` and `origin` (the lab page's name), shown as a chip in
+  both threads. The button itself lives in each client repo's `lab/lib/`.
 - **The leads board, `/admin/leads`** (2026-11-03): every lead in the `leads` table, three kinds on one
   board: `inbound` (came to us: the contact form, later Front Desk), `prospect` (a business, church
   or nonprofit Daniel goes to) and `partner` (a chamber, network or referral source). Pipeline

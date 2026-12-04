@@ -3080,10 +3080,14 @@ export async function mountProject(o) {
     return ` <span class="feedback-chip">Feedback${message.origin ? ' · ' + esc(message.origin) : ''}</span>`;
   }
 
-  /** The lab's address. From the client's page it carries a pass, so feedback there is sent as them. */
+  /**
+   * The lab's address. From the client's page it carries the link the page was opened with, so
+   * feedback there is sent as the same person: one ID for their page and their lab.
+   */
   function labHref() {
     const url = P.answers.labUrl || '';
-    return !admin && P.labPass ? `${url.replace(/#.*$/, '')}#fb=${P.labPass}` : url;
+    const token = (o.headers?.authorization || '').replace(/^Bearer\s+/, '');
+    return !admin && token ? `${url.replace(/#.*$/, '')}#fb=${token}` : url;
   }
 
   // Daniel looking at their page as they see it is nobody on their team, and can't change anything.
@@ -3182,13 +3186,13 @@ export async function mountProject(o) {
     const key = JSON.stringify(people);
     if (list.dataset.key === key) return;
     list.dataset.key = key;
-    // Each person's own page and lab addresses, ready to paste into a chat. Opening either one is
-    // being that person, with no name to choose.
+    // Each person's own page and lab addresses, ready to paste into a chat, folded away until asked
+    // for. Both carry the same ID; opening either one is being that person, with no name to choose.
     const copyRow = (id, label, value) => (value ? `<p class="copy-row"><label for="${id}">${label}</label><input type="text" readonly value="${esc(value)}" id="${id}"><button type="button" data-copy="${id}">Copy</button></p>` : '');
     const row = (person) => `<li data-person="${esc(person.id)}"><b>${esc(person.name)}</b>${person.email ? ` <span class="muted">${esc(person.email)}</span>` : ''}
       <label class="check"><input type="checkbox" data-admin${person.role === 'admin' ? ' checked' : ''}> Can add people</label>
       <button type="button" data-remove>Remove</button>
-      <div class="person-links">${copyRow(`plink-${esc(person.id)}`, 'Their page', person.url)}${copyRow(`plab-${esc(person.id)}`, 'Their lab', person.labUrl)}</div></li>`;
+      ${person.url ? `<details class="person-links"><summary>Their links</summary>${copyRow(`plink-${esc(person.id)}`, 'Their page', person.url)}${copyRow(`plab-${esc(person.id)}`, 'Their lab', person.labUrl)}</details>` : ''}</li>`;
     list.innerHTML = `<h3>Their people</h3>
       <p class="muted">${people.length ? 'Their link opens on “Who’s here?” and each name leads to that person’s own page. Messages and lab feedback carry the name.' : 'Nobody listed, so their link opens straight to the project and messages carry the contact’s name. Add the people who share it and the link asks who’s there.'}</p>
       ${people.length ? `<ul class="people">${people.map(row).join('')}</ul>` : ''}

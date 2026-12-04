@@ -9,9 +9,10 @@
 // Roles: 'member', or 'admin', who may add people from the client side. Daniel adds, renames and
 // removes anyone from the Client links card on /admin.
 //
-// Feedback from a lab page (a different address, so it can't send a link's token as the portal
-// does) carries a pass instead: the link's id and an expiry, signed. "Open the lab" on the portal
-// hands it over.
+// Feedback from a lab page (functions/api/lab/feedback.js) is sent with the same link: the lab's
+// address carries the link's own token (#fb=…), so a person's page and their lab have one ID
+// (Daniel, 2026-12-03). A lab address is therefore as private as the page's; to show the lab to
+// someone who shouldn't have either, share the lab's plain address.
 
 import { newToken, hashToken, sealToken, openToken, LINK_DAYS } from './client.js';
 
@@ -110,10 +111,9 @@ async function linkForPerson(env, projectId, personId, now = new Date()) {
 
 export const tokenForPerson = async (env, projectId, personId, now = new Date()) => (await linkForPerson(env, projectId, personId, now)).token;
 
-/** A lab address that can send feedback as the link the pass is for; null without a lab or a key. */
-export async function labUrlFor(env, labUrl, linkId) {
-  const pass = labUrl && linkId ? await signLabPass(env, linkId) : null;
-  return pass ? `${String(labUrl).replace(/#.*$/, '')}#fb=${pass}` : null;
+/** A lab address that sends feedback as a link: the lab's own address with the link's token on it. */
+export function labUrlFor(labUrl, token) {
+  return labUrl && token ? `${String(labUrl).replace(/#.*$/, '')}#fb=${token}` : null;
 }
 
 /**
@@ -132,42 +132,10 @@ export async function peopleForDaniel(env, projectId, labUrl, origin = 'https://
       email: person.email,
       role: person.role,
       url: link ? `${origin}/client#${link.token}` : null,
-      labUrl: link ? await labUrlFor(env, labUrl, link.id) : null,
+      labUrl: link ? labUrlFor(labUrl, link.token) : null,
     });
   }
   return people;
-}
-
-// ---- The pass a lab page sends feedback with ----
-// `${linkId}.${exp}.${hmac}`: which link the visitor opened the lab from, until when, signed under a
-// key derived from LINK_KEY. It can only send feedback as that link; it opens nothing.
-export const LAB_PASS_DAYS = 30;
-
-async function labKey(env) {
-  if (!env.LINK_KEY) return null;
-  const material = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lab-feedback:' + env.LINK_KEY));
-  return crypto.subtle.importKey('raw', material, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-}
-const hexOf = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-
-export async function signLabPass(env, linkId, now = Date.now()) {
-  const key = await labKey(env);
-  if (!key) return null;
-  // Counted from the end of today (UTC), so a pass made twice in a day is the same pass: Daniel's
-  // card shows a lab address with one in it, and it mustn't change under a copy every two seconds.
-  const exp = (Math.floor(now / 86400_000) + 1 + LAB_PASS_DAYS) * 86400;
-  return `${linkId}.${exp}.${hexOf(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${linkId}.${exp}`)))}`;
-}
-
-/** The link id a pass was signed for, or null when it is forged, malformed or run out. */
-export async function readLabPass(env, pass, now = Date.now()) {
-  const [linkId, exp, signature] = String(pass ?? '').split('.');
-  if (!/^[0-9a-f-]{36}$/.test(linkId || '') || !/^\d{1,12}$/.test(exp || '') || !/^[0-9a-f]{64}$/.test(signature || '')) return null;
-  if (Number(exp) < now / 1000) return null;
-  const key = await labKey(env);
-  if (!key) return null;
-  const good = await crypto.subtle.verify('HMAC', key, Uint8Array.from(signature.match(/../g), (hex) => parseInt(hex, 16)), new TextEncoder().encode(`${linkId}.${exp}`));
-  return good ? linkId : null;
 }
 
 /** Where feedback came from, as the lab page named itself: a short plain line, or null. */

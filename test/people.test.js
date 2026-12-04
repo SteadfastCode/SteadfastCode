@@ -1,12 +1,14 @@
-// The people on a client's side (server/people.js): what a person must be, the pass a lab page
-// sends feedback with, and the feedback endpoint itself: only with a good pass, into the project's
+// The people on a client's side (server/people.js): what a person must be, the lab address that
+// carries a link, and the feedback endpoint itself: only with a link that works, into the project's
 // messages as feedback from that person, with the page it came from.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPerson, signLabPass, readLabPass, cleanOrigin, LAB_PASS_DAYS } from '../server/people.js';
+import { checkPerson, cleanOrigin, labUrlFor } from '../server/people.js';
+import { hashToken } from '../server/client.js';
 import { onRequestGet, onRequestPost, onRequestOptions } from '../functions/api/lab/feedback.js';
 
-const LINK_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
+const TOKEN = 'kq3Zt0aB7cD9eF1gH2iJ4kL6mN8oP0qR5sT7uV9wX1y';
+const TOKEN_HASH = await hashToken(TOKEN);
 const LINK_ID = '11111111-2222-3333-4444-555555555555';
 
 test('a person is a name, perhaps an email, and a role only when Daniel is choosing', () => {
@@ -21,17 +23,10 @@ test('a person is a name, perhaps an email, and a role only when Daniel is choos
   assert.deepEqual(checkPerson({ role: 'member' }, { partial: true, mayChooseRole: true }).person, { role: 'member' }, 'a change checks only what was sent');
 });
 
-test('a lab pass names its link, runs out, and can’t be forged or moved to another link', async () => {
-  const env = { LINK_KEY };
-  const now = Date.parse('2026-12-03T12:00:00Z');
-  const pass = await signLabPass(env, LINK_ID, now);
-  assert.equal(await readLabPass(env, pass, now), LINK_ID);
-  assert.equal(await readLabPass(env, pass, now + (LAB_PASS_DAYS + 1) * 86400_000), null, 'run out');
-  assert.equal(await readLabPass(env, pass.replace(LINK_ID, LINK_ID.replace('1111', '9999')), now), null, 'another link');
-  assert.equal(await readLabPass(env, pass.slice(0, -2) + '00', now), null, 'a changed signature');
-  assert.equal(await readLabPass({ LINK_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(1))) }, pass, now), null, 'another key');
-  assert.equal(await readLabPass(env, 'nonsense', now), null);
-  assert.equal(await signLabPass({}, LINK_ID, now), null, 'no key, no pass');
+test('a lab address carries the link, so a person’s page and their lab have one ID', () => {
+  assert.equal(labUrlFor('https://lab.example.pages.dev/#old', TOKEN), `https://lab.example.pages.dev/#fb=${TOKEN}`);
+  assert.equal(labUrlFor('', TOKEN), null, 'no lab');
+  assert.equal(labUrlFor('https://lab.example.pages.dev', null), null, 'no link to show');
 });
 
 test('where feedback came from is one short plain line', () => {
@@ -50,7 +45,7 @@ function db({ link = {}, person = { id: 'pe1', project_id: 'p1', name: 'Chazz', 
     prepare: (sql) => ({
       bind: (...args) => ({
         first: async () => {
-          if (/FROM client_links/.test(sql)) return args[0] === LINK_ID ? theLink : null;
+          if (/FROM client_links/.test(sql)) return args[0] === TOKEN_HASH ? theLink : null;
           if (/FROM projects/.test(sql)) return { id: 'p1', status: 'preview', answers: JSON.stringify({ contactName: 'Andrew Lowen' }) };
           if (/FROM people/.test(sql)) return person;
           return null;
@@ -62,9 +57,9 @@ function db({ link = {}, person = { id: 'pe1', project_id: 'p1', name: 'Chazz', 
 }
 const post = (env, body) => onRequestPost({ request: new Request('https://steadfastcode.tech/api/lab/feedback', { method: 'POST', headers: { origin: 'https://lab.example.pages.dev', 'content-type': 'application/json' }, body: JSON.stringify(body) }), env });
 
-test('feedback with a good pass becomes a message from that person, marked as feedback with its page', async () => {
-  const env = { LINK_KEY, INTAKE: db() };
-  const pass = await signLabPass(env, LINK_ID);
+test('feedback with a link that works becomes a message from that person, marked as feedback with its page', async () => {
+  const env = { INTAKE: db() };
+  const pass = TOKEN;
   const who = await onRequestGet({ request: new Request(`https://steadfastcode.tech/api/lab/feedback?pass=${pass}`), env });
   assert.deepEqual(await who.json(), { name: 'Chazz' });
   const sent = await post(env, { pass, body: '  The ring turns too fast.  ', origin: 'Halo picker' });
@@ -77,21 +72,22 @@ test('feedback with a good pass becomes a message from that person, marked as fe
 });
 
 test('feedback from the shared link is signed with the project’s contact', async () => {
-  const env = { LINK_KEY, INTAKE: db({ link: { person_id: null }, person: null }) };
-  await post(env, { pass: await signLabPass(env, LINK_ID), body: 'Love the clouds.', origin: 'Edges' });
+  const env = { INTAKE: db({ link: { person_id: null }, person: null }) };
+  await post(env, { pass: TOKEN, body: 'Love the clouds.', origin: 'Edges' });
   assert.equal(env.INTAKE.writes[0].args[3], 'Andrew Lowen');
   assert.equal(env.INTAKE.writes[0].args[5], null);
 });
 
-test('no pass, a forged pass, a turned-off link or a removed person sends nothing, and learns nothing', async () => {
-  const good = { LINK_KEY, INTAKE: db() };
-  const pass = await signLabPass(good, LINK_ID);
+test('no link, a made-up one, a turned-off link or a removed person sends nothing, and learns nothing', async () => {
+  const good = { INTAKE: db() };
+  const pass = TOKEN;
   for (const [why, env, body] of [
     ['no pass', good, { body: 'hi' }],
-    ['forged', good, { pass: pass.slice(0, -4) + 'abcd', body: 'hi' }],
-    ['link turned off', { LINK_KEY, INTAKE: db({ link: { revoked_at: '2026-12-01T00:00:00.000Z' } }) }, { pass, body: 'hi' }],
-    ['link expired', { LINK_KEY, INTAKE: db({ link: { expires_at: '2020-01-01T00:00:00.000Z' } }) }, { pass, body: 'hi' }],
-    ['person removed', { LINK_KEY, INTAKE: db({ person: null }) }, { pass, body: 'hi' }],
+    ['made up', good, { pass: pass.slice(0, -4) + 'abcd', body: 'hi' }],
+    ['not even text', good, { pass: { $ne: '' }, body: 'hi' }],
+    ['link turned off', { INTAKE: db({ link: { revoked_at: '2026-12-01T00:00:00.000Z' } }) }, { pass, body: 'hi' }],
+    ['link expired', { INTAKE: db({ link: { expires_at: '2020-01-01T00:00:00.000Z' } }) }, { pass, body: 'hi' }],
+    ['person removed', { INTAKE: db({ person: null }) }, { pass, body: 'hi' }],
   ]) {
     const answer = await post(env, body);
     assert.equal(answer.status, 401, why);

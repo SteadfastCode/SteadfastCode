@@ -1,27 +1,27 @@
 // Feedback from a client's lab page (2026-12-03). The lab lives on its own address, so it can't use
-// /api/client (which takes a link's token, and writes only from this site). It sends a pass instead:
-// the one "Open the lab" on the portal handed it (server/people.js signLabPass), which says which
-// link the visitor came from and can do nothing but this.
+// /api/client (which writes only from this site). It sends the same thing that opens the client's
+// page: their link's token, which the lab's address carries as #fb=… (one ID for a person's page and
+// their lab; server/people.js). Here that token can do nothing but this.
 //
 // GET  /api/lab/feedback?pass=…: who feedback would be sent as: { name }, or 401.
 // POST /api/lab/feedback { pass, body, origin }: the feedback, into the project's messages, marked
 //      as feedback with the page it came from. The box tells Daniel as it does for any message.
 //
-// Open to any origin (the pass is the permission), and it never says anything about a project to
+// Open to any origin (the token is the permission), and it never says anything about a project to
 // someone without one.
-import { readLabPass, findPerson, cleanOrigin } from '../../../server/people.js';
+import { hashToken } from '../../../server/client.js';
+import { findPerson, cleanOrigin } from '../../../server/people.js';
 import { cleanMessage, addMessage } from '../../../server/messages.js';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' };
 const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS } });
 const NO_PASS = 'Open the lab from your project page to send feedback.';
 
-/** The link a pass stands for, its project and its person, or null when any of them is gone. */
-async function whoSent(env, pass) {
-  if (!env.INTAKE) return null;
-  const linkId = await readLabPass(env, pass);
-  if (!linkId) return null;
-  const link = await env.INTAKE.prepare('SELECT id, project_id, person_id, revoked_at, expires_at FROM client_links WHERE id = ?').bind(linkId).first();
+
+/** The link a token opens, its project and its person, or null when any of them is gone. */
+async function whoSent(env, token) {
+  if (!env.INTAKE || typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
+  const link = await env.INTAKE.prepare('SELECT id, project_id, person_id, revoked_at, expires_at FROM client_links WHERE token_hash = ?').bind(await hashToken(token)).first();
   if (!link || link.revoked_at || link.expires_at < new Date().toISOString()) return null;
   const project = await env.INTAKE.prepare('SELECT id, answers, status FROM projects WHERE id = ?').bind(link.project_id).first();
   if (!project || project.status === 'closed') return null;

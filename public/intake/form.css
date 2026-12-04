@@ -380,6 +380,7 @@
   ul.people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
   ul.people .check { font-weight: 500; margin: 0 0 0 auto; }
   ul.people .person-links { flex-basis: 100%; }
+  ul.people .person-links summary { cursor: pointer; font-size: .88rem; color: var(--muted); }
   /* A read-only address with its Copy button: the label above, the box and the button on one line. */
   .copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin: 8px 0 0; }
   .copy-row label { grid-column: 1 / -1; font-size: .85rem; font-weight: 600; color: var(--muted); }

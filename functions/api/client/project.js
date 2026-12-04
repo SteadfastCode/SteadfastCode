@@ -9,7 +9,7 @@ import { projectView, logEdit, markClientChange } from '../../../server/view.js'
 export const clientName = (answers) => (answers.contactName || '').trim().split(/\s+/)[0] || 'Your client';
 
 export async function onRequestGet({ env, data }) {
-  return json(await projectView(env, data.project, { mode: 'client', person: data.person, link: data.link }));
+  return json(await projectView(env, data.project, { mode: 'client', person: data.person }));
 }
 
 export async function onRequestPatch({ request, env, data }) {
@@ -24,5 +24,5 @@ export async function onRequestPatch({ request, env, data }) {
   const changed = Object.keys(body.answers).filter((k) => !dropped.includes(k));
   await logEdit(env, p.id, 'client', data.person?.name.split(/\s+/)[0] || clientName(answers), changed.map((k) => fields[k]?.you || fields[k]?.label || k));
   await markClientChange(env, p, changed);
-  return json({ ...(await projectView(env, { ...p, answers: JSON.stringify(answers), updated_at: now }, { mode: 'client', person: data.person, link: data.link })), dropped });
+  return json({ ...(await projectView(env, { ...p, answers: JSON.stringify(answers), updated_at: now }, { mode: 'client', person: data.person })), dropped });
 }

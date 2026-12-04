@@ -13,7 +13,7 @@ import { agreementState } from './agreement.js';
 import { careState } from './care.js';
 import { unreadFor } from './messages.js';
 import { visitsState, careRow, contractWantsCfAnalytics } from './visits.js';
-import { listPeople, signLabPass, peopleForDaniel, labUrlFor } from './people.js';
+import { listPeople, peopleForDaniel, labUrlFor } from './people.js';
 
 export const PRESENCE_SECONDS = 12;
 
@@ -50,7 +50,7 @@ async function linkUrl(env, sealed) {
   return token ? `https://steadfastcode.tech/client#${token}` : null;
 }
 
-export async function projectView(env, p, { mode, person = null, link: openedWith = null }) {
+export async function projectView(env, p, { mode, person = null }) {
   const answers = JSON.parse(p.answers);
   const db = env.INTAKE;
   const since = new Date(Date.now() - PRESENCE_SECONDS * 1000).toISOString();
@@ -95,7 +95,7 @@ export async function projectView(env, p, { mode, person = null, link: openedWit
     events: events.results,
     others: presence.results.map((r) => ({ who: r.who, name: r.name, field: r.field })),
     changedSinceBuild: !!(p.preview_url && lastBuild && p.updated_at > lastBuild.finished_at),
-    clientLink: link ? { createdAt: link.created_at, expiresAt: link.expires_at, lastUsedAt: link.last_used_at, url: await linkUrl(env, link.token_enc), labUrl: await labUrlFor(env, answers.labUrl, link.id) } : null,
+    clientLink: link ? { createdAt: link.created_at, expiresAt: link.expires_at, lastUsedAt: link.last_used_at, url: await linkUrl(env, link.token_enc), labUrl: labUrlFor(answers.labUrl, await openToken(env, link.token_enc)) } : null,
     // Without the LINK_KEY secret a link can't be kept to copy later; the page says so.
     linkKeySet: mode === 'admin' ? !!env.LINK_KEY : undefined,
     failed: clientStatus(p).failed,
@@ -121,11 +121,9 @@ export async function projectView(env, p, { mode, person = null, link: openedWit
     // The people on the client's side (2026-12-03, server/people.js). Daniel sees emails, roles, and
     // each person's own page and lab addresses, to hand out;
     // the client sees names, who they are here as (`me`, null on the shared link), and whether they
-    // may add people. `labPass` lets the lab page they open from here send feedback as them; it is
-    // signed for the link this page was opened with.
+    // may add people.
     people: mode === 'admin' ? await peopleForDaniel(env, p.id, answers.labUrl) : (await listPeople(env, p.id)).map((x) => ({ id: x.id, name: x.name })),
     me: mode === 'admin' ? undefined : person ? { id: person.id, name: person.name, email: person.email ?? null, role: person.role } : null,
-    labPass: mode === 'admin' || !openedWith || !answers.labUrl ? undefined : await signLabPass(env, openedWith.id),
     // Visit counts (2026-11-26, server/visits.js): while there's a care plan, and 90 days after one ends.
     visits: visitsState(careForVisits),
     // Cloudflare's own Web Analytics (2026-11-26): Daniel's switch, or the contract line that sets it.
