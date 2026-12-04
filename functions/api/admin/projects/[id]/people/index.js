@@ -1,10 +1,14 @@
 // GET /api/admin/projects/:id/people: the people on the client's side of this project.
 // POST /api/admin/projects/:id/people { name, email?, role? }: add one (server/people.js).
 import { json } from '../../../_middleware.js';
-import { checkPerson, listPeople, addPerson, MAX_PEOPLE } from '../../../../../../server/people.js';
+import { checkPerson, listPeople, addPerson, peopleForDaniel, MAX_PEOPLE } from '../../../../../../server/people.js';
 import { logEvent } from '../../../../../../server/view.js';
 
-const peopleOf = async (env, projectId) => (await listPeople(env, projectId)).map((person) => ({ id: person.id, name: person.name, email: person.email, role: person.role }));
+/** The list as the Client links card shows it, each person with their own addresses. */
+async function peopleOf(env, projectId) {
+  const project = await env.INTAKE.prepare('SELECT answers FROM projects WHERE id = ?').bind(projectId).first();
+  return peopleForDaniel(env, projectId, project ? JSON.parse(project.answers).labUrl : null);
+}
 
 export async function onRequestGet({ env, params }) {
   return json({ people: await peopleOf(env, params.id) });

@@ -94,17 +94,48 @@ export async function removePerson(env, projectId, personId) {
 
 /**
  * A person's own link: the newest one that still works, or a new one. The same person choosing
- * their name on two devices lands on the same link.
+ * their name on two devices lands on the same link. Returns its token and its id.
  */
-export async function tokenForPerson(env, projectId, personId, now = new Date()) {
-  const live = await env.INTAKE.prepare('SELECT token_enc FROM client_links WHERE project_id = ? AND person_id = ? AND revoked_at IS NULL AND expires_at > ? AND token_enc IS NOT NULL ORDER BY created_at DESC LIMIT 1')
+async function linkForPerson(env, projectId, personId, now = new Date()) {
+  const live = await env.INTAKE.prepare('SELECT id, token_enc FROM client_links WHERE project_id = ? AND person_id = ? AND revoked_at IS NULL AND expires_at > ? AND token_enc IS NOT NULL ORDER BY created_at DESC LIMIT 1')
     .bind(projectId, personId, now.toISOString()).first();
   const kept = live ? await openToken(env, live.token_enc) : null;
-  if (kept) return kept;
+  if (kept) return { token: kept, id: live.id };
   const token = newToken();
+  const id = crypto.randomUUID();
   await env.INTAKE.prepare('INSERT INTO client_links (id, project_id, person_id, token_hash, token_enc, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(crypto.randomUUID(), projectId, personId, await hashToken(token), await sealToken(env, token), now.toISOString(), new Date(now.getTime() + LINK_DAYS * 86400_000).toISOString()).run();
-  return token;
+    .bind(id, projectId, personId, await hashToken(token), await sealToken(env, token), now.toISOString(), new Date(now.getTime() + LINK_DAYS * 86400_000).toISOString()).run();
+  return { token, id };
+}
+
+export const tokenForPerson = async (env, projectId, personId, now = new Date()) => (await linkForPerson(env, projectId, personId, now)).token;
+
+/** A lab address that can send feedback as the link the pass is for; null without a lab or a key. */
+export async function labUrlFor(env, labUrl, linkId) {
+  const pass = labUrl && linkId ? await signLabPass(env, linkId) : null;
+  return pass ? `${String(labUrl).replace(/#.*$/, '')}#fb=${pass}` : null;
+}
+
+/**
+ * The people as Daniel sees them on the Client links card: each with their own page's address and,
+ * when the project has a lab, a lab address that sends feedback as them. Both can be pasted
+ * straight into a chat. A person who hasn't opened their page yet gets their link made here.
+ */
+export async function peopleForDaniel(env, projectId, labUrl, origin = 'https://steadfastcode.tech') {
+  const people = [];
+  for (const person of await listPeople(env, projectId)) {
+    // Without LINK_KEY a link can't be kept to show again, so none is made just to be looked at.
+    const link = env.LINK_KEY ? await linkForPerson(env, projectId, person.id) : null;
+    people.push({
+      id: person.id,
+      name: person.name,
+      email: person.email,
+      role: person.role,
+      url: link ? `${origin}/client#${link.token}` : null,
+      labUrl: link ? await labUrlFor(env, labUrl, link.id) : null,
+    });
+  }
+  return people;
 }
 
 // ---- The pass a lab page sends feedback with ----
@@ -122,7 +153,9 @@ const hexOf = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toStrin
 export async function signLabPass(env, linkId, now = Date.now()) {
   const key = await labKey(env);
   if (!key) return null;
-  const exp = Math.floor(now / 1000) + LAB_PASS_DAYS * 86400;
+  // Counted from the end of today (UTC), so a pass made twice in a day is the same pass: Daniel's
+  // card shows a lab address with one in it, and it mustn't change under a copy every two seconds.
+  const exp = (Math.floor(now / 86400_000) + 1 + LAB_PASS_DAYS) * 86400;
   return `${linkId}.${exp}.${hexOf(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${linkId}.${exp}`)))}`;
 }
 

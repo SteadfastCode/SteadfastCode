@@ -13,7 +13,7 @@ import { agreementState } from './agreement.js';
 import { careState } from './care.js';
 import { unreadFor } from './messages.js';
 import { visitsState, careRow, contractWantsCfAnalytics } from './visits.js';
-import { listPeople, signLabPass } from './people.js';
+import { listPeople, signLabPass, peopleForDaniel, labUrlFor } from './people.js';
 
 export const PRESENCE_SECONDS = 12;
 
@@ -60,7 +60,7 @@ export async function projectView(env, p, { mode, person = null, link: openedWit
     db.prepare('SELECT at, who, what FROM project_events WHERE project_id = ? ORDER BY id DESC LIMIT 20').bind(p.id).all(),
     db.prepare('SELECT who, name, field FROM presence WHERE project_id = ? AND at > ? AND who != ?').bind(p.id, since, mode === 'admin' ? 'daniel' : 'client').all(),
     db.prepare('SELECT finished_at FROM builds WHERE project_id = ? AND ok = 1 ORDER BY finished_at DESC LIMIT 1').bind(p.id).first(),
-    mode === 'admin' ? db.prepare('SELECT created_at, expires_at, last_used_at, token_enc FROM client_links WHERE project_id = ? AND person_id IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(p.id, new Date().toISOString()).first() : null,
+    mode === 'admin' ? db.prepare('SELECT id, created_at, expires_at, last_used_at, token_enc FROM client_links WHERE project_id = ? AND person_id IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(p.id, new Date().toISOString()).first() : null,
     // Daniel's pane also gets the whole contract and the library (2026-11-17); the client only the text to sign.
     agreementState(env, p, { catalog: mode === 'admin' }),
     careState(env, p, mode),
@@ -95,7 +95,7 @@ export async function projectView(env, p, { mode, person = null, link: openedWit
     events: events.results,
     others: presence.results.map((r) => ({ who: r.who, name: r.name, field: r.field })),
     changedSinceBuild: !!(p.preview_url && lastBuild && p.updated_at > lastBuild.finished_at),
-    clientLink: link ? { createdAt: link.created_at, expiresAt: link.expires_at, lastUsedAt: link.last_used_at, url: await linkUrl(env, link.token_enc) } : null,
+    clientLink: link ? { createdAt: link.created_at, expiresAt: link.expires_at, lastUsedAt: link.last_used_at, url: await linkUrl(env, link.token_enc), labUrl: await labUrlFor(env, answers.labUrl, link.id) } : null,
     // Without the LINK_KEY secret a link can't be kept to copy later; the page says so.
     linkKeySet: mode === 'admin' ? !!env.LINK_KEY : undefined,
     failed: clientStatus(p).failed,
@@ -118,11 +118,12 @@ export async function projectView(env, p, { mode, person = null, link: openedWit
     // Daniel sees every flag; the client only learns that a bigger ask of theirs went to him.
     reviewNeeded: mode === 'admin' ? reviewList(p) : undefined,
     askedDaniel: mode === 'admin' ? undefined : reviewList(p).some((x) => flagKind(x) === 'ask'),
-    // The people on the client's side (2026-12-03, server/people.js). Daniel sees emails and roles;
+    // The people on the client's side (2026-12-03, server/people.js). Daniel sees emails, roles, and
+    // each person's own page and lab addresses, to hand out;
     // the client sees names, who they are here as (`me`, null on the shared link), and whether they
     // may add people. `labPass` lets the lab page they open from here send feedback as them; it is
     // signed for the link this page was opened with.
-    people: (await listPeople(env, p.id)).map((x) => (mode === 'admin' ? { id: x.id, name: x.name, email: x.email, role: x.role } : { id: x.id, name: x.name })),
+    people: mode === 'admin' ? await peopleForDaniel(env, p.id, answers.labUrl) : (await listPeople(env, p.id)).map((x) => ({ id: x.id, name: x.name })),
     me: mode === 'admin' ? undefined : person ? { id: person.id, name: person.name, email: person.email ?? null, role: person.role } : null,
     labPass: mode === 'admin' || !openedWith || !answers.labUrl ? undefined : await signLabPass(env, openedWith.id),
     // Visit counts (2026-11-26, server/visits.js): while there's a care plan, and 90 days after one ends.

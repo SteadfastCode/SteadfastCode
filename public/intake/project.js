@@ -1433,6 +1433,7 @@ export async function mountProject(o) {
     el.innerHTML = `<h3>Their portal</h3>
       ${l ? `<p class="muted">On · made ${esc(ago(l.createdAt))} · ${l.lastUsedAt ? `last opened ${esc(ago(l.lastUsedAt))}` : 'not opened yet'} · works until ${esc(new Date(l.expiresAt).toLocaleDateString())}</p>` : '<p class="muted">No link yet. A link lets them see and fill in this same page, upload photos, and watch the build.</p>'}
       ${url ? `<input type="text" readonly value="${esc(url)}" id="linkurl" aria-label="Client link"><p><button type="button" id="copylink">Copy</button> <button type="button" id="viewas">${inApp() ? 'View as them in the app' : 'View as them'}</button> ${navigator.share ? '<button type="button" id="sharelink">Share…</button>' : ''}</p>` : l ? `<p class="muted">${P.linkKeySet ? 'This link was made before links could be shown again.' : 'Links can only be shown right after they’re made until the LINK_KEY secret is set on the site.'} Make a new one to copy it (the old one stops working).</p>` : ''}
+      ${l?.labUrl ? `<p class="copy-row"><label for="lablinkurl">Their lab, able to send feedback</label><input type="text" readonly value="${esc(l.labUrl)}" id="lablinkurl"><button type="button" data-copy="lablinkurl">Copy</button></p>` : ''}
       ${url && !l?.url ? '<p class="help">Copy it now: without the LINK_KEY secret it won’t be shown again after you leave this page.</p>' : ''}
       <p><button type="button" id="makelink">${l ? 'Make a new link' : 'Make a link'}</button> ${l ? '<button type="button" id="killlink">Turn it off</button>' : ''}</p>
       <p>${to ? `<button type="button" id="emaillink">Email it to ${esc(to)}</button>` : '<span class="muted">Add their email under their details to send the link from here.</span>'} <span class="muted" id="emailsaid" role="status"></span></p>`;
@@ -1446,6 +1447,7 @@ export async function mountProject(o) {
         apply(await api(routes.project, { method: 'PATCH', body: JSON.stringify({ intakeClosed: !P.intakeClosed }) }));
       } catch (e) { alert(e.message); }
     };
+    wireCopyButtons(el);
     el.querySelector('#makelink').onclick = async () => {
       if (l && !confirm('Make a new link? The current one stops working.')) return;
       try { madeUrl = (await api(routes.link, { method: 'POST', body: '{}' })).url; await refresh(); } catch (e) { alert(e.message); }
@@ -3054,6 +3056,24 @@ export async function mountProject(o) {
   // a "Your team" card (their own email; adding people, for an admin).
   // Daniel's page: the list on the Client links card, where he adds, removes and makes admins.
 
+  /** A "Copy" button beside a read-only box (data-copy names the box): copies it and says so. */
+  function wireCopyButtons(within) {
+    for (const button of within.querySelectorAll('button[data-copy]')) {
+      button.onclick = async () => {
+        const box = within.querySelector('#' + CSS.escape(button.dataset.copy));
+        try {
+          await navigator.clipboard.writeText(box.value);
+          button.textContent = 'Copied';
+        } catch {
+          // The browser refused: select it, so Ctrl+C does the rest.
+          box.select();
+          button.textContent = 'Press Ctrl+C';
+        }
+        setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+      };
+    }
+  }
+
   /** "Feedback · Halo picker" on a message that was sent from a lab page. */
   function feedbackChip(message) {
     if (message.kind !== 'feedback') return '';
@@ -3162,9 +3182,13 @@ export async function mountProject(o) {
     const key = JSON.stringify(people);
     if (list.dataset.key === key) return;
     list.dataset.key = key;
+    // Each person's own page and lab addresses, ready to paste into a chat. Opening either one is
+    // being that person, with no name to choose.
+    const copyRow = (id, label, value) => (value ? `<p class="copy-row"><label for="${id}">${label}</label><input type="text" readonly value="${esc(value)}" id="${id}"><button type="button" data-copy="${id}">Copy</button></p>` : '');
     const row = (person) => `<li data-person="${esc(person.id)}"><b>${esc(person.name)}</b>${person.email ? ` <span class="muted">${esc(person.email)}</span>` : ''}
       <label class="check"><input type="checkbox" data-admin${person.role === 'admin' ? ' checked' : ''}> Can add people</label>
-      <button type="button" data-remove>Remove</button></li>`;
+      <button type="button" data-remove>Remove</button>
+      <div class="person-links">${copyRow(`plink-${esc(person.id)}`, 'Their page', person.url)}${copyRow(`plab-${esc(person.id)}`, 'Their lab', person.labUrl)}</div></li>`;
     list.innerHTML = `<h3>Their people</h3>
       <p class="muted">${people.length ? 'Their link opens on “Who’s here?” and each name leads to that person’s own page. Messages and lab feedback carry the name.' : 'Nobody listed, so their link opens straight to the project and messages carry the contact’s name. Add the people who share it and the link asks who’s there.'}</p>
       ${people.length ? `<ul class="people">${people.map(row).join('')}</ul>` : ''}
@@ -3173,6 +3197,7 @@ export async function mountProject(o) {
         <button type="submit">Add</button> <span class="muted" id="addperson-said" role="status"></span></form>`;
     const said = list.querySelector('#addperson-said');
     const show = (answer) => { P.people = answer.people; paintPeopleForDaniel(); };
+    wireCopyButtons(list);
     list.querySelector('#addperson').onsubmit = async (event) => {
       event.preventDefault();
       try {

@@ -379,6 +379,11 @@
   ul.people { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
   ul.people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
   ul.people .check { font-weight: 500; margin: 0 0 0 auto; }
+  ul.people .person-links { flex-basis: 100%; }
+  /* A read-only address with its Copy button: the label above, the box and the button on one line. */
+  .copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin: 8px 0 0; }
+  .copy-row label { grid-column: 1 / -1; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .copy-row input { width: 100%; font-size: .85rem; }
   nav.tabs button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   body.has-tabs footer.bar { bottom: 50px; }
   body.has-tabs main { padding-bottom: 200px; }
