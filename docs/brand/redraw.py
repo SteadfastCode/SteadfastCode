@@ -1,99 +1,224 @@
-# Redraws docs/brand/original.jpg (Daniel's logo, 960x960) as vectors: writes draft.svg (with the
-# navy background, for comparing against the original) and logo.svg (transparent, cropped), which is
-# public/logo.svg. Shapes come from measuring the original's outline; shading is flat facets in its
-# sampled colors. Run: python3 docs/brand/redraw.py (in a scratch folder), then copy logo.svg over.
+# Redraws docs/brand/original.jpg (Daniel's logo, 960x960) as vectors. Writes draft.svg (on the
+# navy background, at the original's size, for laying over the original), logo.svg (transparent,
+# cropped), which is public/logo.svg, and favicon.svg (square, on a rounded navy tile), which is
+# public/favicon.svg.
+#
+# Every number here is a pixel position read off the original: the outlines come from tracing its
+# edges, the colors from sampling it. Where the original leaves a gap (around the rope, under the
+# stock, at the open end of the ring) the logo is really see-through, not painted navy, so it sits
+# on any background.
+#
+# Run: python3 docs/brand/redraw.py (in a scratch folder), then copy logo.svg and favicon.svg into
+# public/. public/apple-touch-icon.png is the favicon's square without the rounded corners, at 180px.
 import math
-c, s = math.cos(math.radians(24.3)), math.sin(math.radians(24.3))
-O = (557, 335)
-def L(lx, ly):  # anchor-local -> image
-    return (O[0] + lx * c - ly * s, O[1] + lx * s + ly * c)
-def f(p): return f'{p[0]:.0f} {p[1]:.0f}'
 
-def smooth(pts, closed=False):
-    """Catmull-Rom through pts, as cubic segments (assumes the pen is at pts[0])."""
-    out = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0 = pts[i - 1] if i > 0 else pts[i]
-        p1, p2 = pts[i], pts[i + 1]
-        p3 = pts[i + 2] if i + 2 < n else p2
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        out.append(f'C{f(c1)} {f(c2)} {f(p2)}')
-    return ' '.join(out)
+NAVY = '#0b151f'
 
-def path(runs):
-    """runs: list of point lists; corners between runs stay sharp."""
-    d = f'M{f(runs[0][0])}'
-    for i, r in enumerate(runs):
-        if i > 0: d += f' L{f(r[0])}'
-        d += ' ' + smooth(r) if len(r) > 1 else ''
-    return d + ' Z'
 
-shank_tl, shank_tr = L(-23, 2), L(22, 2)
-shank_bl = (419, 585)   # left edge meets the left valley
-shank_br = (465, 598)   # right edge meets the right valley fillet
+def fmt(point):
+    return f'{point[0]:.1f} {point[1]:.1f}'
 
-body = path([
-    [shank_tl, shank_bl, (402, 591), (387, 590)],                       # down the left edge into the left valley
-    [(387, 590), (368, 582), (356, 574), (349, 566), (344, 558), (340, 550), (337, 542)],  # left arm, inner side, up to the neck
-    [(364, 535)],                                                        # left fluke inner barb
-    [(358, 526), (349, 510), (343, 494), (339, 478), (337, 462), (335, 449)],  # inner edge up to the tip
-    [(335, 449), (324, 462), (310, 478), (300, 494), (294, 510), (290, 526), (288, 538)],  # outer edge down to the outer barb
-    [(312, 543), (313, 552), (316, 566), (321, 582), (329, 598), (341, 614), (356, 630), (369, 646), (379, 662), (386, 678), (392, 696)],  # left arm outer, to the crown tip
-    [(392, 696), (420, 684), (453, 680), (487, 675), (520, 667), (547, 657), (568, 643)],  # right arm underside, one smooth sweep
-    [(572, 669)],                                                        # the spike under the fluke
-    [(582, 645), (596, 635), (607, 618), (612, 597), (610, 575)],         # fluke outer edge up to the tip
-    [(610, 575), (593, 588), (560, 600), (528, 610)],                    # fluke inner edge down to the barb point
-    [(552, 628)],                                                        # barb back corner
-    [(552, 628), (530, 636), (503, 639), (486, 631), (474, 614), (468, 592)],  # arm's top edge and the U into the shank
-    [(468, 592), shank_tr],
+
+def smooth(points):
+    """A Catmull-Rom curve through the points, as cubic segments. The pen is already at points[0]."""
+    segments = []
+    count = len(points)
+    for i in range(count - 1):
+        before = points[i - 1] if i > 0 else points[i]
+        start = points[i]
+        end = points[i + 1]
+        after = points[i + 2] if i + 2 < count else end
+        control_1 = (start[0] + (end[0] - before[0]) / 6, start[1] + (end[1] - before[1]) / 6)
+        control_2 = (end[0] - (after[0] - start[0]) / 6, end[1] - (after[1] - start[1]) / 6)
+        segments.append(f'C{fmt(control_1)} {fmt(control_2)} {fmt(end)}')
+    return ' '.join(segments)
+
+
+def outline(runs, closed=True):
+    """runs is a list of point lists. Each run is one smooth curve; where two runs meet is a corner."""
+    d = f'M{fmt(runs[0][0])}'
+    for i, run in enumerate(runs):
+        if i > 0:
+            d += f' L{fmt(run[0])}'
+        if len(run) > 1:
+            d += ' ' + smooth(run)
+    return d + (' Z' if closed else '')
+
+
+def polygon(points):
+    return 'M' + ' L'.join(fmt(point) for point in points) + ' Z'
+
+
+# ---- The brackets -------------------------------------------------------------------------------
+left_bracket = polygon([(297, 373), (129, 467), (129, 498), (297, 593), (297, 547), (186, 483), (297, 419)])
+right_bracket = polygon([(657, 373), (825, 467), (825, 497), (657, 593), (657, 546), (770, 483), (657, 419)])
+
+# ---- The ring -----------------------------------------------------------------------------------
+# An open ring: it runs from behind the shank, over the top, and stops short of the shank's right
+# side with a slanted end.
+RING_CENTER = (557.5, 336)
+RING_OUTER = 49.5
+RING_INNER = 32.5
+RING_SHADE = 39.5   # the darker band on the inside of the ring ends here
+
+
+def on_ring(radius, degrees):
+    angle = math.radians(degrees)
+    return (RING_CENTER[0] + radius * math.cos(angle), RING_CENTER[1] + radius * math.sin(angle))
+
+
+def ring_band(inner, outer, open_end_inner, open_end_outer, hidden_end=115):
+    """The band between two radii, from the open end (lower right) over the top to behind the shank."""
+    return (f'M{fmt(on_ring(inner, open_end_inner))} '
+            f'A{inner} {inner} 0 1 0 {fmt(on_ring(inner, hidden_end))} '
+            f'L{fmt(on_ring(outer, hidden_end))} '
+            f'A{outer} {outer} 0 1 1 {fmt(on_ring(outer, open_end_outer))} Z')
+
+
+ring = ring_band(RING_INNER, RING_OUTER, 66.5, 80)
+ring_shade = ring_band(RING_INNER, RING_SHADE, 66.5, 71)
+
+# ---- The anchor: shank, arms and flukes as one outline -------------------------------------------
+SHANK_TOP_LEFT = (538, 331)
+SHANK_TOP_RIGHT = (574, 349)
+SHANK_TOP_MIDDLE = (556, 340)
+CROWN_TIP = (391, 694)
+
+anchor = outline([
+    [SHANK_TOP_LEFT, SHANK_TOP_RIGHT],
+    # down the shank's right edge and round the hollow between the shank and the right arm
+    [SHANK_TOP_RIGHT, (470, 576)],
+    [(470, 576), (465, 594), (465, 606), (469, 618), (481, 632), (496, 639), (511, 641), (528, 638), (545, 632), (552, 628)],
+    [(552, 628), (536, 617), (528, 608)],                                       # the right fluke's inner barb
+    [(528, 608), (552, 606), (573, 599), (592, 589), (610, 575)],               # up the fluke to its tip
+    [(610, 575), (610, 599), (606, 619), (599, 637), (591, 650), (578, 664), (572, 668)],  # down its outer edge to the spike
+    [(572, 668), (570, 645), (568, 643)],                                       # the spike's inner side
+    [(568, 643), (540, 664), (518, 673), (499, 677), (468, 678), (438, 677), (409, 685), CROWN_TIP],  # under the right arm to the crown
+    [CROWN_TIP, (384, 671), (375, 654), (360, 634), (337, 610), (323, 588), (315, 564), (311, 530)],  # up the left arm's outer edge
+    [(311, 530), (290, 544)],                                                   # the left fluke's outer barb
+    [(290, 544), (291, 520), (299, 496), (313, 474), (325, 461), (336, 452)],   # up the fluke to its tip
+    [(336, 452), (338, 476), (346, 505), (357, 526), (365, 535)],               # down its inner edge to the inner barb
+    [(365, 535), (354, 536), (335, 531)],                                       # the barb's underside
+    # down the left arm's inner edge, round the hollow, and up to the shank's left edge
+    [(335, 531), (339, 549), (349, 567), (360, 578), (376, 586), (389, 587), (402, 585), (406, 583), (422, 569), (431, 550)],
+    [(431, 550), SHANK_TOP_LEFT],
 ])
 
-# facets, clipped to the body
-center_top, crown = L(0, -10), (392, 700)
-left_half = f'M{f(L(-300,-60))} L{f(center_top)} L{f(crown)} L{f((392,760))} L{f((200,760))} Z'
-dark_shank = f'M{f(center_top)} L{f(L(40,-10))} L{f((468,592))} L{f((474,614))} L{f((452,660))} L{f(crown)} Z'
-left_fluke_dark = f'M{f((335,449))} L{f((323,498))} L{f((326,545))} L{f((337,544))} L{f((364,535))} L{f((349,505))} Z'
-right_arm_low = f'M{f((392,700))} L{f((420,664))} L{f((520,652))} L{f((566,646))} L{f((576,675))} L{f((390,710))} Z'
+# The shading inside the anchor. Each of these is drawn clipped to the outline above, so only the
+# edge that crosses the anchor has to be exact.
 
-stock = ('<g transform="translate(' + f(L(1, 88)) + ') rotate(28.5)">'
-         '<rect x="-100" y="-23" width="200" height="23" fill="#66c1fe"/>'
-         '<rect x="-100" y="0" width="200" height="23" fill="#2874fa"/>'
-         '<rect x="-100" y="-5" width="200" height="10" fill="#4695fe"/>'
-         '<g><rect x="-110" y="-27" width="32" height="28" rx="7" fill="#f99b1f"/><rect x="-110" y="-3" width="32" height="30" rx="7" fill="#e9481c"/><rect x="-110" y="-6" width="32" height="9" fill="#f27a1d"/></g>'
-         '<g><rect x="78" y="-27" width="32" height="28" rx="7" fill="#f99b1f"/><rect x="78" y="-3" width="32" height="30" rx="7" fill="#e9481c"/><rect x="78" y="-6" width="32" height="9" fill="#f27a1d"/></g>'
-         '</g>')
-stock_shadow = '<g transform="translate(' + f(L(1, 88)) + ') rotate(28.5)"><rect x="-30" y="21" width="60" height="8" fill="#0b151f"/></g>'
+# Everything left of the line from the top of the shank to the crown tip is the lit side.
+lit_side = polygon([SHANK_TOP_MIDDLE, CROWN_TIP, (391, 760), (200, 760), (200, 300), (520, 300)])
 
-rope = 'M580 470 C562 488 540 500 505 506 C465 512 430 524 412 543 C400 556 395 570 394 586'
+# The left fluke's shaded blade, running on down the inside of the left arm and under the hollow.
+left_inner_band = outline([
+    [(336, 452), (326, 480), (322, 512), (326, 548), (340, 582), (362, 607), (384, 618), (408, 621), (432, 612)],
+    [(470, 520)],
+    [(380, 500)],
+])
+
+# The lighter band along the top of the right arm, widening into the right fluke.
+right_inner_band = outline([
+    [(466, 612), (462, 640), (471, 654), (481, 658), (513, 657), (537, 650), (553, 642), (575, 626), (586, 615), (599, 598), (610, 575)],
+    [(560, 560)],
+    [(490, 590)],
+])
+
+# ---- The stock (the crossbar) and its two caps ----------------------------------------------------
+# Drawn flat around its own middle, then turned to sit across the shank.
+STOCK_CENTER = (521, 413)
+STOCK_ANGLE = 24.8
+STOCK_HALF_LENGTH = 66.5
+STOCK_HALF_HEIGHT = 25
+CAP_NEAR = 79       # a cap's flat inner side, measured from the middle of the stock
+CAP_FAR = 104       # its rounded outer side
+CAP_SPLIT = 1       # where the cap's orange top meets its red bottom
+CAP_CORNER = 11
+
+# The whole bar in its shaded blue, then the lit top over it, so no seam shows between the two.
+stock_bar = polygon([(-STOCK_HALF_LENGTH, -STOCK_HALF_HEIGHT), (STOCK_HALF_LENGTH, -STOCK_HALF_HEIGHT), (STOCK_HALF_LENGTH, STOCK_HALF_HEIGHT), (-STOCK_HALF_LENGTH, STOCK_HALF_HEIGHT)])
+stock_top = polygon([(-STOCK_HALF_LENGTH, -STOCK_HALF_HEIGHT), (STOCK_HALF_LENGTH, -STOCK_HALF_HEIGHT), (STOCK_HALF_LENGTH, -6), (-STOCK_HALF_LENGTH, 3)])
+
+
+def cap(side):
+    """side is -1 for the left cap, 1 for the right. The whole cap in red, then its orange top over it."""
+    near = side * CAP_NEAR
+    far = side * CAP_FAR
+    turn = side * CAP_CORNER
+    sweep = 1 if side == 1 else 0
+    top = (f'M{near} {-STOCK_HALF_HEIGHT} L{far - turn} {-STOCK_HALF_HEIGHT} '
+           f'A{CAP_CORNER} {CAP_CORNER} 0 0 {sweep} {far} {-STOCK_HALF_HEIGHT + CAP_CORNER} '
+           f'L{far} {CAP_SPLIT} L{near} {CAP_SPLIT} Z')
+    whole = (f'M{near} {-STOCK_HALF_HEIGHT} L{far - turn} {-STOCK_HALF_HEIGHT} '
+             f'A{CAP_CORNER} {CAP_CORNER} 0 0 {sweep} {far} {-STOCK_HALF_HEIGHT + CAP_CORNER} '
+             f'L{far} {STOCK_HALF_HEIGHT - CAP_CORNER} '
+             f'A{CAP_CORNER} {CAP_CORNER} 0 0 {sweep} {far - turn} {STOCK_HALF_HEIGHT} '
+             f'L{near} {STOCK_HALF_HEIGHT} Z')
+    return f'<path fill="#e64a1a" d="{whole}"/><path fill="#f89a21" d="{top}"/>'
+
+
+stock_placement = f'translate({STOCK_CENTER[0]} {STOCK_CENTER[1]}) rotate({STOCK_ANGLE})'
+
+# The stock stands a little off the shank: a see-through strip just under it.
+gap_under_stock = f'<rect x="-50" y="{STOCK_HALF_HEIGHT - 5}" width="100" height="18.5" transform="{stock_placement}"/>'
+
+# The stock casts a shadow on the shank just above it: a strip of the shaded blue across the lit side.
+SHADOW_HEIGHT = 12.5
+shadow_over_stock = f'<rect x="-50" y="{-STOCK_HALF_HEIGHT - SHADOW_HEIGHT}" width="100" height="{SHADOW_HEIGHT}" fill="#2b75fd" transform="{stock_placement}"/>'
+
+# ---- The rope ------------------------------------------------------------------------------------
+ROPE_WIDTH = 13
+ROPE_CLEARANCE = 10   # the see-through margin on each side of the rope where it crosses the shank
+rope_points = [(568, 472), (565, 480), (555, 490), (542, 498), (525, 504), (486, 512), (458, 517.5), (440.5, 523.5), (422.5, 533.5), (406, 548.5), (400, 558), (395, 572), (394, 582)]
+rope = outline([rope_points], closed=False)
+# The margin stops before the rope's lower end, which rests on the anchor.
+rope_margin = outline([rope_points[:11]], closed=False)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960" width="960" height="960">
   <defs>
     <linearGradient id="bracket" x1="0" y1="375" x2="0" y2="590" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6fc3f8"/><stop offset=".5" stop-color="#51a5fe"/><stop offset="1" stop-color="#3075f4"/></linearGradient>
-    <linearGradient id="body" x1="600" y1="590" x2="520" y2="690" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6bc2fd"/><stop offset=".45" stop-color="#57abfd"/><stop offset="1" stop-color="#3a80f9"/></linearGradient>
-    <linearGradient id="light" x1="560" y1="330" x2="380" y2="690" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7bd4fc"/><stop offset=".55" stop-color="#5fb4fb"/><stop offset="1" stop-color="#74d3fe"/></linearGradient>
-    <linearGradient id="ring" x1="557" y1="286" x2="580" y2="384" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#72cbfd"/><stop offset=".5" stop-color="#4a95fa"/><stop offset="1" stop-color="#3077f7"/></linearGradient>
-    <linearGradient id="rope" x1="580" y1="470" x2="394" y2="586" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#de5926"/><stop offset=".35" stop-color="#fa9e1b"/><stop offset=".7" stop-color="#f7861c"/><stop offset="1" stop-color="#eb4f19"/></linearGradient>
-    <clipPath id="clip"><path d="{body}"/></clipPath>
+    <linearGradient id="ring" x1="545" y1="287" x2="585" y2="385" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#76cdfc"/><stop offset=".5" stop-color="#4896f8"/><stop offset="1" stop-color="#2d76f7"/></linearGradient>
+    <linearGradient id="left-band" x1="325" y1="470" x2="430" y2="610" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2f77ff"/><stop offset=".45" stop-color="#3585fd"/><stop offset=".72" stop-color="#52a6fd"/><stop offset="1" stop-color="#72cbfb"/></linearGradient>
+    <linearGradient id="right-band" x1="465" y1="0" x2="605" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2b75fd"/><stop offset=".3" stop-color="#4a9bfe"/><stop offset=".6" stop-color="#60b7fc"/><stop offset="1" stop-color="#6dc4ff"/></linearGradient>
+    <linearGradient id="stock-top" x1="{-STOCK_HALF_LENGTH}" y1="{-STOCK_HALF_HEIGHT}" x2="{STOCK_HALF_LENGTH}" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#72c7fe"/><stop offset="1" stop-color="#4c9afe"/></linearGradient>
+    <linearGradient id="rope" x1="570" y1="0" x2="394" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e04c24"/><stop offset=".17" stop-color="#ed6f1b"/><stop offset=".5" stop-color="#fda21e"/><stop offset=".8" stop-color="#f47725"/><stop offset="1" stop-color="#e84f15"/></linearGradient>
+    <clipPath id="anchor-shape"><path d="{anchor}"/></clipPath>
+    <mask id="gaps" maskUnits="userSpaceOnUse" x="0" y="0" width="960" height="960">
+      <rect width="960" height="960" fill="#fff"/>
+      <path d="{rope_margin}" fill="none" stroke="#000" stroke-width="{ROPE_WIDTH + 2 * ROPE_CLEARANCE}"/>
+      {gap_under_stock}
+    </mask>
   </defs>
-  <rect width="960" height="960" fill="#0b151f"/>
-  <path fill="url(#bracket)" d="M298 375 L128 465 L128 500 L298 590 L298 545 L186 482 L298 420 Z"/>
-  <path fill="url(#bracket)" d="M657 375 L830 465 L830 500 L657 590 L657 545 L771 482 L657 420 Z"/>
-  <path fill="url(#body)" d="{body}"/>
-  <g clip-path="url(#clip)">
-    <path fill="url(#light)" d="{left_half}"/>
-    <path fill="#2a74fd" d="{dark_shank}"/>
-    <path fill="#2f7afd" d="{left_fluke_dark}"/>
-    {stock_shadow}
+  <rect width="960" height="960" fill="{NAVY}"/>
+  <path fill="url(#bracket)" d="{left_bracket}"/>
+  <path fill="url(#bracket)" d="{right_bracket}"/>
+  <path fill="url(#ring)" d="{ring}"/>
+  <path fill="#2b74f6" d="{ring_shade}"/>
+  <g mask="url(#gaps)">
+    <g clip-path="url(#anchor-shape)">
+      <path fill="#2b75fd" d="{anchor}"/>
+      <path fill="#76d1fc" d="{lit_side}"/>
+      <path fill="url(#left-band)" d="{left_inner_band}"/>
+      <path fill="url(#right-band)" d="{right_inner_band}"/>
+      {shadow_over_stock}
+    </g>
   </g>
-  <circle cx="{O[0]}" cy="{O[1]}" r="39.5" fill="none" stroke="url(#ring)" stroke-width="19"/>
-  {stock}
-  <path d="{rope}" fill="none" stroke="#0b151f" stroke-width="17" transform="translate(1.5 2)" stroke-linecap="round"/>
-  <path d="{rope}" fill="none" stroke="url(#rope)" stroke-width="11" stroke-linecap="round"/>
+  <g transform="{stock_placement}">
+    <path fill="#2e76fe" d="{stock_bar}"/>
+    <path fill="url(#stock-top)" d="{stock_top}"/>
+    {cap(-1)}
+    {cap(1)}
+  </g>
+  <path d="{rope}" fill="none" stroke="url(#rope)" stroke-width="{ROPE_WIDTH}" stroke-linecap="round"/>
 </svg>
 '''
 open('draft.svg', 'w').write(svg)
-logo = svg.replace('viewBox="0 0 960 960" width="960" height="960"', 'viewBox="118 278 724 428"').replace('  <rect width="960" height="960" fill="#0b151f"/>\n', '')
+
+logo = svg.replace('viewBox="0 0 960 960" width="960" height="960"', 'viewBox="118 278 724 428"')
+logo = logo.replace(f'  <rect width="960" height="960" fill="{NAVY}"/>\n', '')
 logo = logo.replace('<svg xmlns="http://www.w3.org/2000/svg"', '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Steadfast Code"')
 open('logo.svg', 'w').write(logo)
+
+favicon = svg.replace('viewBox="0 0 960 960" width="960" height="960"', 'viewBox="110 122 740 740"')
+favicon = favicon.replace(f'<rect width="960" height="960" fill="{NAVY}"/>', f'<rect x="110" y="122" width="740" height="740" rx="140" fill="{NAVY}"/>')
+open('favicon.svg', 'w').write(favicon)
