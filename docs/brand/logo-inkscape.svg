@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   role="img"
+   aria-label="Steadfast Code"
+   viewBox="118 278 724 428"
+   version="1.1"
+   id="svg38"
+   sodipodi:docname="logo-new.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:c2pa="http://c2pa.org/manifest">
+  <sodipodi:namedview
+     id="namedview38"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="2.8284271"
+     inkscape:cx="308.29856"
+     inkscape:cy="253.321"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="1609"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g32" />
+  <defs
+     id="defs23">
+    <linearGradient
+       id="bracket"
+       x1="0"
+       y1="375"
+       x2="0"
+       y2="590"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#6fc3f8"
+         id="stop1" />
+      <stop
+         offset=".5"
+         stop-color="#51a5fe"
+         id="stop2" />
+      <stop
+         offset="1"
+         stop-color="#3075f4"
+         id="stop3" />
+    </linearGradient>
+    <linearGradient
+       id="ring"
+       x1="547.12134"
+       y1="283.81802"
+       x2="586.41418"
+       y2="389.59619"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="translate(24)">
+      <stop
+         offset="0"
+         stop-color="#76cdfc"
+         id="stop4" />
+      <stop
+         offset="0.44664925"
+         stop-color="#4896f8"
+         id="stop5" />
+      <stop
+         offset="1"
+         stop-color="#2d76f7"
+         id="stop6" />
+    </linearGradient>
+    <linearGradient
+       id="left-band"
+       x1="353.98834"
+       y1="494.12997"
+       x2="431.67767"
+       y2="511.61423"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#2f77ff"
+         id="stop7"
+         style="stop-color:#2e76ff;stop-opacity:1;" />
+      <stop
+         offset="0.12686409"
+         stop-color="#3585fd"
+         id="stop8" />
+      <stop
+         offset="0.41116235"
+         stop-color="#52a6fd"
+         id="stop9" />
+      <stop
+         offset="1"
+         stop-color="#72cbfb"
+         id="stop10"
+         style="stop-color:#bdedff;stop-opacity:1;" />
+    </linearGradient>
+    <linearGradient
+       id="right-band"
+       x1="465"
+       y1="0"
+       x2="605"
+       y2="0"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#2b75fd"
+         id="stop11" />
+      <stop
+         offset=".3"
+         stop-color="#4a9bfe"
+         id="stop12" />
+      <stop
+         offset=".6"
+         stop-color="#60b7fc"
+         id="stop13" />
+      <stop
+         offset="1"
+         stop-color="#6dc4ff"
+         id="stop14" />
+    </linearGradient>
+    <linearGradient
+       id="stock-top"
+       x1="-66.5"
+       y1="-25"
+       x2="66.5"
+       y2="0"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#72c7fe"
+         id="stop15" />
+      <stop
+         offset="1"
+         stop-color="#4c9afe"
+         id="stop16" />
+    </linearGradient>
+    <linearGradient
+       id="rope"
+       x1="570"
+       y1="0"
+       x2="394"
+       y2="0"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="translate(24)">
+      <stop
+         offset="0"
+         stop-color="#e04c24"
+         id="stop17" />
+      <stop
+         offset=".17"
+         stop-color="#ed6f1b"
+         id="stop18" />
+      <stop
+         offset=".5"
+         stop-color="#fda21e"
+         id="stop19" />
+      <stop
+         offset=".8"
+         stop-color="#f47725"
+         id="stop20" />
+      <stop
+         offset="1"
+         stop-color="#e84f15"
+         id="stop21" />
+    </linearGradient>
+    <clipPath
+       id="anchor-shape">
+      <path
+         d="M537.9 331.5 C543.9 334.4 568.1 345.6 574.1 348.5 L574.1 348.5 C556.9 386.5 488.2 538.5 471.0 576.5 L471.0 576.5 C470.0 579.4 466.0 589.1 465.0 594.0 C464.0 598.9 464.3 602.0 465.0 606.0 C465.7 610.0 466.3 613.7 469.0 618.0 C471.7 622.3 476.5 628.5 481.0 632.0 C485.5 635.5 491.0 637.5 496.0 639.0 C501.0 640.5 505.7 641.2 511.0 641.0 C516.3 640.8 522.3 639.5 528.0 638.0 C533.7 636.5 541.0 633.7 545.0 632.0 C549.0 630.3 550.8 628.7 552.0 628.0 L552.0 628.0 C549.3 626.2 540.0 620.3 536.0 617.0 C532.0 613.7 529.3 609.5 528.0 608.0 L528.0 608.0 C532.0 607.7 544.5 607.5 552.0 606.0 C559.5 604.5 566.3 601.8 573.0 599.0 C579.7 596.2 585.8 593.0 592.0 589.0 C598.2 585.0 607.0 577.3 610.0 575.0 L610.0 575.0 C610.0 579.0 610.7 591.7 610.0 599.0 C609.3 606.3 607.8 612.7 606.0 619.0 C604.2 625.3 601.5 631.8 599.0 637.0 C596.5 642.2 594.5 645.5 591.0 650.0 C587.5 654.5 581.2 661.0 578.0 664.0 C574.8 667.0 573.0 667.3 572.0 668.0 L572.0 668.0 C571.7 664.2 570.7 649.2 570.0 645.0 C569.3 640.8 568.3 643.3 568.0 643.0 L568.0 643.0 C563.3 646.5 548.3 659.0 540.0 664.0 C531.7 669.0 524.8 670.8 518.0 673.0 C511.2 675.2 507.3 676.2 499.0 677.0 C490.7 677.8 478.2 678.0 468.0 678.0 C457.8 678.0 447.8 675.8 438.0 677.0 C428.2 678.2 416.8 682.2 409.0 685.0 C401.2 687.8 394.0 692.5 391.0 694.0 L391.0 694.0 C389.8 690.2 386.7 677.7 384.0 671.0 C381.3 664.3 379.0 660.2 375.0 654.0 C371.0 647.8 366.3 641.3 360.0 634.0 C353.7 626.7 343.2 617.7 337.0 610.0 C330.8 602.3 326.7 595.7 323.0 588.0 C319.3 580.3 317.0 573.7 315.0 564.0 C313.0 554.3 311.7 535.7 311.0 530.0 L311.0 530.0 C307.5 532.3 293.5 541.7 290.0 544.0 L290.0 544.0 C290.2 540.0 289.5 528.0 291.0 520.0 C292.5 512.0 295.3 503.7 299.0 496.0 C302.7 488.3 308.7 479.8 313.0 474.0 C317.3 468.2 321.2 464.7 325.0 461.0 C328.8 457.3 334.2 453.5 336.0 452.0 L336.0 452.0 C336.3 456.0 336.3 467.2 338.0 476.0 C339.7 484.8 342.8 496.7 346.0 505.0 C349.2 513.3 353.8 521.0 357.0 526.0 C360.2 531.0 363.7 533.5 365.0 535.0 L365.0 535.0 C363.2 535.2 359.0 536.7 354.0 536.0 C349.0 535.3 338.2 531.8 335.0 531.0 L335.0 531.0 C335.7 534.0 336.7 543.0 339.0 549.0 C341.3 555.0 345.5 562.2 349.0 567.0 C352.5 571.8 355.5 574.8 360.0 578.0 C364.5 581.2 371.2 584.5 376.0 586.0 C380.8 587.5 384.7 587.2 389.0 587.0 C393.3 586.8 399.2 585.7 402.0 585.0 C404.8 584.3 402.7 585.7 406.0 583.0 C409.3 580.3 417.6 574.4 422.0 569.0 C426.4 563.6 430.8 553.6 432.5 550.5 L432.5 550.5 C450.1 514.0 520.3 368.0 537.9 331.5 Z"
+         id="path21" />
+    </clipPath>
+    <clipPath
+       id="lit-side">
+      <path
+         d="M556.0 340.0 L391.0 694.0 L391.0 760.0 L200.0 760.0 L200.0 300.0 L520.0 300.0 Z"
+         id="path22" />
+    </clipPath>
+    <mask
+       id="gaps"
+       maskUnits="userSpaceOnUse"
+       x="0"
+       y="0"
+       width="960"
+       height="960">
+      <rect
+         width="960"
+         height="960"
+         fill="#fff"
+         id="rect22" />
+      <path
+         d="M568.0 472.0 C567.5 473.3 567.2 477.0 565.0 480.0 C562.8 483.0 558.8 487.0 555.0 490.0 C551.2 493.0 547.0 495.7 542.0 498.0 C537.0 500.3 534.3 501.7 525.0 504.0 C515.7 506.3 497.2 509.8 486.0 512.0 C474.8 514.2 465.6 515.6 458.0 517.5 C450.4 519.4 446.4 520.8 440.5 523.5 C434.6 526.2 428.2 529.3 422.5 533.5 C416.8 537.7 409.8 544.4 406.0 548.5 C402.2 552.6 401.0 556.4 400.0 558.0"
+         fill="none"
+         stroke="#000"
+         stroke-width="33"
+         id="path23" />
+      <rect
+         x="-50"
+         y="20"
+         width="100"
+         height="18.5"
+         transform="translate(521 413) rotate(25)"
+         id="rect23" />
+    </mask>
+    <meshgradient
+       inkscape:collect="always"
+       id="meshgradient38"
+       gradientUnits="userSpaceOnUse"
+       x="283.17296"
+       y="299.29763">
+      <meshrow
+         id="meshrow3191">
+        <meshpatch
+           id="meshpatch3191">
+          <stop
+             path="c 131.076,59.751  168.578,27.0847  283.946,20.1358"
+             style="stop-color:#ffffff;stop-opacity:1"
+             id="stop3191" />
+          <stop
+             path="c -0.00230546,124.393  -2.47574,250.908  -2.47574,375.304"
+             style="stop-color:#76d1fc;stop-opacity:1"
+             id="stop3192" />
+          <stop
+             path="c -91.1247,0  -184.372,1.41396  -275.499,1.41293"
+             style="stop-color:#ffffff;stop-opacity:1"
+             id="stop3193" />
+          <stop
+             path="c -4.77306,-125.098  -5.93877,-272.439  -5.97127,-396.853"
+             style="stop-color:#76d1fc;stop-opacity:1"
+             id="stop3194" />
+        </meshpatch>
+      </meshrow>
+    </meshgradient>
+  </defs>
+  <path
+     fill="url(#bracket)"
+     d="M297.0 373.0 L129.0 467.0 L129.0 498.0 L297.0 593.0 L297.0 547.0 L186.0 483.0 L297.0 419.0 Z"
+     id="path24" />
+  <path
+     fill="url(#bracket)"
+     d="M657.0 373.0 L825.0 467.0 L825.0 497.0 L657.0 593.0 L657.0 546.0 L770.0 483.0 L657.0 419.0 Z"
+     id="path25" />
+  <path
+     fill="url(#ring)"
+     d="m 594.5,365.8 a 32.5,32.5 0 1 0 -26.7,-0.3 l -7.2,15.4 a 49.5,49.5 0 1 1 29.5,3.8 z"
+     id="path26"
+     style="fill:url(#ring)" />
+  <path
+     fill="#2b74f6"
+     d="m 594.5,365.8 c 14.03566,-6.13525 21.88202,-21.23862 18.83213,-36.24813 -3.04985,-15.00935 -16.16754,-25.84838 -31.48417,-26.02047 -15.31663,-0.1721 -28.67455,10.36945 -32.06088,25.30648 -3.38636,14.93719 4.11865,30.21305 18.01292,36.66212 l -3,6.3 c -17.14251,-7.9702 -26.23453,-26.96992 -21.68704,-45.31697 4.54743,-18.34681 21.45871,-30.89477 40.33864,-29.93802 18.87994,0.95675 34.43609,15.15002 37.10551,33.86255 2.66946,18.71278 -10.06529,37.34452 -27.92571,43.54092 z"
+     id="path27"
+     sodipodi:nodetypes="csssccssscc" />
+  <path
+     d="m 585.40434,453.05332 c 1.2686,5.48567 5.7745,14.37121 0.82486,26.06238 -2.79632,6.60499 -4.78512,7.82535 -8.46722,11.41488 -3.46674,3.3796 -7.76418,6.11267 -12.76418,8.41267 -5,2.3 -6.6978,2.75675 -15.9978,5.05675 -9.3,2.3 -27.8,5.8 -39,8 -11.2,2.2 -20.4,3.6 -28,5.5 -7.6,1.9 -11.6,3.3 -17.5,6 -5.9,2.7 -12.25758,5.85818 -18,10 -8.76556,6.32231 -12.28733,9.54408 -16.5,15 -3.41644,4.4247 -4.2,5.6 -6,9.5 -1.8,3.9 -4,8 -5,14 -1,6 -0.8,18.3 -1,22"
+     fill="none"
+     stroke="url(#rope)"
+     stroke-width="13"
+     stroke-linecap="round"
+     id="path28"
+     style="display:inline;stroke:url(#rope)"
+     sodipodi:nodetypes="csssssssssssc" />
+  <g
+     mask="url(#gaps)"
+     id="g33"
+     transform="translate(24)">
+    <g
+       clip-path="url(#anchor-shape)"
+       id="g32"
+       style="display:inline">
+      <path
+         fill="#2b75fd"
+         d="m 537.9,331.5 c 6,2.9 30.2,14.1 36.2,17 v 0 c -17.2,38 -85.9,190 -103.1,228 v 0 c -1,2.9 -5,12.6 -6,17.5 -1,4.9 -0.7,8 0,12 0.7,4 1.3,7.7 4,12 2.7,4.3 7.5,10.5 12,14 4.5,3.5 10,5.5 15,7 5,1.5 9.7,2.2 15,2 5.3,-0.2 11.3,-1.5 17,-3 5.7,-1.5 13,-4.3 17,-6 4,-1.7 5.8,-3.3 7,-4 v 0 c -2.7,-1.8 -12,-7.7 -16,-11 -4,-3.3 -6.7,-7.5 -8,-9 v 0 c 4,-0.3 16.5,-0.5 24,-2 7.5,-1.5 14.3,-4.2 21,-7 6.7,-2.8 12.8,-6 19,-10 6.2,-4 15,-11.7 18,-14 v 0 c 0,4 0.7,16.7 0,24 -0.7,7.3 -2.2,13.7 -4,20 -1.8,6.3 -4.5,12.8 -7,18 -2.5,5.2 -4.5,8.5 -8,13 -3.5,4.5 -9.65402,11.16374 -13,14 -1.92857,1.63478 -4.05164,2.84145 -6,4 v 0 c 1.22155,-4.50867 1.85018,-10.69185 1.38572,-14.60438 -0.53963,-4.54583 -2.68956,-8.82131 -4.5309,-11.66311 l -2.56446,2.24022 c -2.76758,2.41765 -17.67786,13.96477 -25.97786,18.96477 -8.3,5 -13.4193,6.9252 -20.54688,9.32813 C 513.03816,674.53366 506.04123,676.09231 499,677 c -10.25386,1.32183 -20.66129,1.00555 -31,1 -10.00555,-0.005 -20.2,-2.2 -30,-1 -9.8,1.2 -21.2,5.2 -29,8 -7.8,2.8 -17.50093,12.67104 -18.70867,9.54192 l -0.91709,-2.37611 C 387.93935,688.44814 386.7,677.7 384,671 c -2.7,-6.7 -5,-10.8 -9,-17 -4,-6.2 -8.7,-12.7 -15,-20 -6.3,-7.3 -16.8,-16.3 -23,-24 -6.2,-7.7 -16.89108,-19.47768 -20.59108,-27.17768 -3.7,-7.7 -7.64009,-24.90646 -8.0231,-32.04501 -0.40064,-7.4671 2.6201,-20.79003 2.6201,-20.79003 l -3.71014,0.65869 c -5.90185,1.04779 -9.52827,3.3954 -12.67461,6.34396 l -4.54229,4.25675 C 286.73447,544.38086 289.5,528 291,520 c 1.5,-8 4.3,-16.3 8,-24 3.7,-7.7 9.7,-16.2 14,-22 4.3,-5.8 8.2,-9.3 12,-13 3.8,-3.7 9.2,-7.5 11,-9 v 0 c 0.3,4 0.3,15.2 2,24 1.7,8.8 4.8,20.7 8,29 3.2,8.3 9.92231,17.29697 13.12231,22.29697 3.2,5 4.57769,6.20303 5.87769,7.70303 v 0 c -1.8,0.2 -7.53083,-2.02471 -12.5098,-2.86129 -3.1135,-0.52314 -4.45918,-1.07976 -10.47477,-1.07976 h -5.18788 c 0,0 -0.12755,11.94105 2.17245,17.94105 2.3,6 6.5,13.2 10,18 3.5,4.8 7.89212,8.5734 12.39212,11.7734 4.5,3.2 9.01561,5.50756 14.01126,7.04982 4.15006,1.28121 8.5723,1.67966 12.9154,1.72411 4.06001,0.0416 8.18712,-0.29501 12.10402,-1.36427 3.05536,-0.83407 6.06184,-2.0881 8.67279,-3.88082 4.96469,-3.40882 9.17705,-7.93713 12.81066,-12.73974 C 426.29234,563.76532 430.8,553.6 432.5,550.5 v 0 C 450.1,514 520.3,368 537.9,331.5 Z"
+         id="path29"
+         sodipodi:nodetypes="csssssssssssssssssssssssssssssscssaaasssssssssscsssssssssssssssscsssaaaaassc"
+         style="display:inline" />
+      <path
+         fill="#76d1fc"
+         d="m 564.60944,321.52401 c 0,0 -68.97241,147.81555 -171.85118,368.36042 -1.27831,-7.29593 -4.28172,-19.61612 -9.88217,-30.67069 -9.3719,-18.49893 -22.76869,-28.27034 -44.04709,-52.72105 -17.9146,-20.5854 -24.12067,-38.10128 -28.40273,-80.32651 -8.01656,1.61404 -13.35865,3.49013 -20.44033,15.00299 -2.74459,-24.5518 6.96239,-47.32555 19.71311,-63.81405 15.84628,-20.4915 30.79192,-46.159 30.79192,-46.159 0,0 86.08786,91.52973 195.94377,-103.80808 z"
+         id="path30"
+         style="display:inline;fill:url(#meshgradient38);fill-opacity:1;fill-rule:evenodd"
+         sodipodi:nodetypes="ccssccsccc" />
+      <path
+         fill="url(#left-band)"
+         clip-path="url(#lit-side)"
+         d="m 336,452 c -1.7,4.7 -7.7,18 -10,28 -2.3,10 -4,20.7 -4,32 0,11.3 1,24.3 4,36 3,11.7 8,24.2 14,34 6,9.8 14.7,19 22,25 7.3,6 14.3,8.7 22,11 7.7,2.3 14.7,4.7 24,3 9.3,-1.7 16.55124,-6.41534 21.33748,-9.35007 L 556.01202,339.95976 531.62395,324.58979 Z"
+         id="path31"
+         style="display:inline;fill:url(#left-band)"
+         sodipodi:nodetypes="cssssssscccc" />
+      <path
+         fill="url(#right-band)"
+         d="m 466,612 c -0.7,4.7 -31.10142,-2.45481 -36.65893,-0.34248 4.30164,8.33395 18.9213,26.49162 26.31841,33.33826 7.02019,6.49777 16.0782,10.9189 25.34052,13.00422 10.41127,2.34399 21.46025,0.67406 32,-1 8.23017,-1.30722 16.24187,-3.95765 24,-7 5.55126,-2.17693 10.94691,-4.83428 16,-8 7.52856,-4.71658 14.33713,-10.51849 21.125,-16.25 4.07758,-3.443 8.14146,-6.94316 11.75,-10.875 4.81843,-5.25014 9.37859,-10.81318 13.125,-16.875 4.46786,-7.22914 9.2,-19.2 11,-23 l -50,-15 -58.75,33.375 z"
+         id="path32"
+         style="display:inline;fill:url(#right-band)"
+         sodipodi:nodetypes="ccsaaaaaaacccc" />
+      <rect
+         x="-50"
+         y="-37.5"
+         width="100"
+         height="12.5"
+         fill="#2b75fd"
+         transform="rotate(25,-670.96131,1381.5396)"
+         id="rect32" />
+    </g>
+  </g>
+  <g
+     transform="rotate(25,-658.96131,1435.668)"
+     id="g38">
+    <path
+       fill="#2e76fe"
+       d="m -66.5,-25 h 133 v 50 h -133 z"
+       id="path33" />
+    <path
+       fill="url(#stock-top)"
+       d="m -66.5,-25 h 133 v 23.5 h -133 z"
+       id="path34"
+       style="fill:url(#stock-top)" />
+    <path
+       fill="#e64a1a"
+       d="m -79,-25 h -14 a 11,11 0 0 0 -11,11 v 28 a 11,11 0 0 0 11,11 h 14 z"
+       id="path35" />
+    <path
+       fill="#f89a21"
+       d="m -79,-25 h -14 a 11,11 0 0 0 -11,11 V 1 h 25 z"
+       id="path36" />
+    <path
+       fill="#e64a1a"
+       d="m 79,-25 h 14 a 11,11 0 0 1 11,11 V 14 A 11,11 0 0 1 93,25 H 79 Z"
+       id="path37" />
+    <path
+       fill="#f89a21"
+       d="m 79,-25 h 14 a 11,11 0 0 1 11,11 V 1 H 79 Z"
+       id="path38" />
+  </g>
+  <metadata
+     id="metadata38">
+    <c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2YTM3MmRhMC0zYmU2LTQ3MGMtOTA1MS1hMGE1ZTNhNDczYzEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaHICwc0ow4Uti7b0SBJ7Vc0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpiMzAyZWFhYi1iYTQyLTRlN2MtYmEyNC0wN2M4MmQzZjAwN2NscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoizlVCwtryug3BjdS7Ssp4wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggv7wgkVmRwKgWHzM6lnSTbLmdqrvNBLi688enBY0wnBGkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaG+SjjpkX9QiVqyI4AfefHgAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIGZeGj3A6+udJF6PKr8zQ7RAJM2X2Li/2H277+TVYCwgZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GShcZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjZhMzcyZGEwLTNiZTYtNDcwYy05MDUxLWEwYTVlM2E0NzNjMS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjA1Y2FkYjkwLTdlMDUtNGE0Ny1iNWQ3LThjZWJjODYzYmFkNHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCC/vCCRWZHAqBYfMzqWdJNsuZ2qu80EuLrzx6cFjTCcEaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggt78iYP60Kla2NoigPcDKOH75bTMn3fIMT7Onz6yMplCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggXFx8QLvWk9FexJjgWTiL2iImJrS3mFNG5G1I3oiK5VR0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGz1cJSTnNyk/wyyxraFoPE8mb12lWyFnPg3CHSkYOtBc97w2UsneUJJFkOdlV1nBHHyYTxI+q4XXI9+s0w+fSM=</c2pa:manifest>
+  </metadata>
+  <script
+     id="mesh_polyfill"
+     type="text/javascript">
+!function(){const t=&quot;http://www.w3.org/2000/svg&quot;,e=&quot;http://www.w3.org/1999/xlink&quot;,s=&quot;http://www.w3.org/1999/xhtml&quot;,r=2;if(document.createElementNS(t,&quot;meshgradient&quot;).x)return;const n=(t,e,s,r)=&gt;{let n=new x(.5*(e.x+s.x),.5*(e.y+s.y)),o=new x(.5*(t.x+e.x),.5*(t.y+e.y)),i=new x(.5*(s.x+r.x),.5*(s.y+r.y)),a=new x(.5*(n.x+o.x),.5*(n.y+o.y)),h=new x(.5*(n.x+i.x),.5*(n.y+i.y)),l=new x(.5*(a.x+h.x),.5*(a.y+h.y));return[[t,o,a,l],[l,h,i,r]]},o=t=&gt;{let e=t[0].distSquared(t[1]),s=t[2].distSquared(t[3]),r=.25*t[0].distSquared(t[2]),n=.25*t[1].distSquared(t[3]),o=e&gt;s?e:s,i=r&gt;n?r:n;return 18*(o&gt;i?o:i)},i=(t,e)=&gt;Math.sqrt(t.distSquared(e)),a=(t,e)=&gt;t.scale(2/3).add(e.scale(1/3)),h=t=&gt;{let e,s,r,n,o,i,a,h=new g;return t.match(/(\w+\(\s*[^)]+\))+/g).forEach(t=&gt;{let l=t.match(/[\w.-]+/g),d=l.shift();switch(d){case&quot;translate&quot;:2===l.length?e=new g(1,0,0,1,l[0],l[1]):(console.error(&quot;mesh.js: translate does not have 2 arguments!&quot;),e=new g(1,0,0,1,0,0)),h=h.append(e);break;case&quot;scale&quot;:1===l.length?s=new g(l[0],0,0,l[0],0,0):2===l.length?s=new g(l[0],0,0,l[1],0,0):(console.error(&quot;mesh.js: scale does not have 1 or 2 arguments!&quot;),s=new g(1,0,0,1,0,0)),h=h.append(s);break;case&quot;rotate&quot;:if(3===l.length&amp;&amp;(e=new g(1,0,0,1,l[1],l[2]),h=h.append(e)),l[0]){r=l[0]*Math.PI/180;let t=Math.cos(r),e=Math.sin(r);Math.abs(t)&lt;1e-16&amp;&amp;(t=0),Math.abs(e)&lt;1e-16&amp;&amp;(e=0),a=new g(t,e,-e,t,0,0),h=h.append(a)}else console.error(&quot;math.js: No argument to rotate transform!&quot;);3===l.length&amp;&amp;(e=new g(1,0,0,1,-l[1],-l[2]),h=h.append(e));break;case&quot;skewX&quot;:l[0]?(r=l[0]*Math.PI/180,n=Math.tan(r),o=new g(1,0,n,1,0,0),h=h.append(o)):console.error(&quot;math.js: No argument to skewX transform!&quot;);break;case&quot;skewY&quot;:l[0]?(r=l[0]*Math.PI/180,n=Math.tan(r),i=new g(1,n,0,1,0,0),h=h.append(i)):console.error(&quot;math.js: No argument to skewY transform!&quot;);break;case&quot;matrix&quot;:6===l.length?h=h.append(new g(...l)):console.error(&quot;math.js: Incorrect number of arguments for matrix!&quot;);break;default:console.error(&quot;mesh.js: Unhandled transform type: &quot;+d)}}),h},l=t=&gt;{let e=[],s=t.split(/[ ,]+/);for(let t=0,r=s.length-1;t&lt;r;t+=2)e.push(new x(parseFloat(s[t]),parseFloat(s[t+1])));return e},d=(t,e)=&gt;{for(let s in e)t.setAttribute(s,e[s])},c=(t,e,s,r,n)=&gt;{let o,i,a=[0,0,0,0];for(let h=0;h&lt;3;++h)e[h]&lt;t[h]&amp;&amp;e[h]&lt;s[h]||t[h]&lt;e[h]&amp;&amp;s[h]&lt;e[h]?a[h]=0:(a[h]=.5*((e[h]-t[h])/r+(s[h]-e[h])/n),o=Math.abs(3*(e[h]-t[h])/r),i=Math.abs(3*(s[h]-e[h])/n),a[h]&gt;o?a[h]=o:a[h]&gt;i&amp;&amp;(a[h]=i));return a},u=[[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0],[-3,3,0,0,-2,-1,0,0,0,0,0,0,0,0,0,0],[2,-2,0,0,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0],[0,0,0,0,0,0,0,0,-3,3,0,0,-2,-1,0,0],[0,0,0,0,0,0,0,0,2,-2,0,0,1,1,0,0],[-3,0,3,0,0,0,0,0,-2,0,-1,0,0,0,0,0],[0,0,0,0,-3,0,3,0,0,0,0,0,-2,0,-1,0],[9,-9,-9,9,6,3,-6,-3,6,-6,3,-3,4,2,2,1],[-6,6,6,-6,-3,-3,3,3,-4,4,-2,2,-2,-2,-1,-1],[2,0,-2,0,0,0,0,0,1,0,1,0,0,0,0,0],[0,0,0,0,2,0,-2,0,0,0,0,0,1,0,1,0],[-6,6,6,-6,-4,-2,4,2,-3,3,-3,3,-2,-1,-2,-1],[4,-4,-4,4,2,2,-2,-2,2,-2,2,-2,1,1,1,1]],f=t=&gt;{let e=[];for(let s=0;s&lt;16;++s){e[s]=0;for(let r=0;r&lt;16;++r)e[s]+=u[s][r]*t[r]}return e},p=(t,e,s)=&gt;{const r=e*e,n=s*s,o=e*e*e,i=s*s*s;return t[0]+t[1]*e+t[2]*r+t[3]*o+t[4]*s+t[5]*s*e+t[6]*s*r+t[7]*s*o+t[8]*n+t[9]*n*e+t[10]*n*r+t[11]*n*o+t[12]*i+t[13]*i*e+t[14]*i*r+t[15]*i*o},y=t=&gt;{let e=[],s=[],r=[];for(let s=0;s&lt;4;++s)e[s]=[],e[s][0]=n(t[0][s],t[1][s],t[2][s],t[3][s]),e[s][1]=[],e[s][1].push(...n(...e[s][0][0])),e[s][1].push(...n(...e[s][0][1])),e[s][2]=[],e[s][2].push(...n(...e[s][1][0])),e[s][2].push(...n(...e[s][1][1])),e[s][2].push(...n(...e[s][1][2])),e[s][2].push(...n(...e[s][1][3]));for(let t=0;t&lt;8;++t){s[t]=[];for(let r=0;r&lt;4;++r)s[t][r]=[],s[t][r][0]=n(e[0][2][t][r],e[1][2][t][r],e[2][2][t][r],e[3][2][t][r]),s[t][r][1]=[],s[t][r][1].push(...n(...s[t][r][0][0])),s[t][r][1].push(...n(...s[t][r][0][1])),s[t][r][2]=[],s[t][r][2].push(...n(...s[t][r][1][0])),s[t][r][2].push(...n(...s[t][r][1][1])),s[t][r][2].push(...n(...s[t][r][1][2])),s[t][r][2].push(...n(...s[t][r][1][3]))}for(let t=0;t&lt;8;++t){r[t]=[];for(let e=0;e&lt;8;++e)r[t][e]=[],r[t][e][0]=s[t][0][2][e],r[t][e][1]=s[t][1][2][e],r[t][e][2]=s[t][2][2][e],r[t][e][3]=s[t][3][2][e]}return r};class x{constructor(t,e){this.x=t||0,this.y=e||0}toString(){return`(x=${this.x}, y=${this.y})`}clone(){return new x(this.x,this.y)}add(t){return new x(this.x+t.x,this.y+t.y)}scale(t){return void 0===t.x?new x(this.x*t,this.y*t):new x(this.x*t.x,this.y*t.y)}distSquared(t){let e=this.x-t.x,s=this.y-t.y;return e*e+s*s}transform(t){let e=this.x*t.a+this.y*t.c+t.e,s=this.x*t.b+this.y*t.d+t.f;return new x(e,s)}}class g{constructor(t,e,s,r,n,o){void 0===t?(this.a=1,this.b=0,this.c=0,this.d=1,this.e=0,this.f=0):(this.a=t,this.b=e,this.c=s,this.d=r,this.e=n,this.f=o)}toString(){return`affine: ${this.a} ${this.c} ${this.e} \n       ${this.b} ${this.d} ${this.f}`}append(t){t instanceof g||console.error(&quot;mesh.js: argument to Affine.append is not affine!&quot;);let e=this.a*t.a+this.c*t.b,s=this.b*t.a+this.d*t.b,r=this.a*t.c+this.c*t.d,n=this.b*t.c+this.d*t.d,o=this.a*t.e+this.c*t.f+this.e,i=this.b*t.e+this.d*t.f+this.f;return new g(e,s,r,n,o,i)}}class w{constructor(t,e){this.nodes=t,this.colors=e}paintCurve(t,e){if(o(this.nodes)&gt;r){const s=n(...this.nodes);let r=[[],[]],o=[[],[]];for(let t=0;t&lt;4;++t)r[0][t]=this.colors[0][t],r[1][t]=(this.colors[0][t]+this.colors[1][t])/2,o[0][t]=r[1][t],o[1][t]=this.colors[1][t];let i=new w(s[0],r),a=new w(s[1],o);i.paintCurve(t,e),a.paintCurve(t,e)}else{let s=Math.round(this.nodes[0].x);if(s&gt;=0&amp;&amp;s&lt;e){let r=4*(~~this.nodes[0].y*e+s);t[r]=Math.round(this.colors[0][0]),t[r+1]=Math.round(this.colors[0][1]),t[r+2]=Math.round(this.colors[0][2]),t[r+3]=Math.round(this.colors[0][3])}}}}class m{constructor(t,e){this.nodes=t,this.colors=e}split(){let t=[[],[],[],[]],e=[[],[],[],[]],s=[[[],[]],[[],[]]],r=[[[],[]],[[],[]]];for(let s=0;s&lt;4;++s){const r=n(this.nodes[0][s],this.nodes[1][s],this.nodes[2][s],this.nodes[3][s]);t[0][s]=r[0][0],t[1][s]=r[0][1],t[2][s]=r[0][2],t[3][s]=r[0][3],e[0][s]=r[1][0],e[1][s]=r[1][1],e[2][s]=r[1][2],e[3][s]=r[1][3]}for(let t=0;t&lt;4;++t)s[0][0][t]=this.colors[0][0][t],s[0][1][t]=this.colors[0][1][t],s[1][0][t]=(this.colors[0][0][t]+this.colors[1][0][t])/2,s[1][1][t]=(this.colors[0][1][t]+this.colors[1][1][t])/2,r[0][0][t]=s[1][0][t],r[0][1][t]=s[1][1][t],r[1][0][t]=this.colors[1][0][t],r[1][1][t]=this.colors[1][1][t];return[new m(t,s),new m(e,r)]}paint(t,e){let s,n=!1;for(let t=0;t&lt;4;++t)if((s=o([this.nodes[0][t],this.nodes[1][t],this.nodes[2][t],this.nodes[3][t]]))&gt;r){n=!0;break}if(n){let s=this.split();s[0].paint(t,e),s[1].paint(t,e)}else{new w([...this.nodes[0]],[...this.colors[0]]).paintCurve(t,e)}}}class b{constructor(t){this.readMesh(t),this.type=t.getAttribute(&quot;type&quot;)||&quot;bilinear&quot;}readMesh(t){let e=[[]],s=[[]],r=Number(t.getAttribute(&quot;x&quot;)),n=Number(t.getAttribute(&quot;y&quot;));e[0][0]=new x(r,n);let o=t.children;for(let t=0,r=o.length;t&lt;r;++t){e[3*t+1]=[],e[3*t+2]=[],e[3*t+3]=[],s[t+1]=[];let r=o[t].children;for(let n=0,o=r.length;n&lt;o;++n){let o=r[n].children;for(let r=0,i=o.length;r&lt;i;++r){let i=r;0!==t&amp;&amp;++i;let h,d=o[r].getAttribute(&quot;path&quot;),c=&quot;l&quot;;null!=d&amp;&amp;(c=(h=d.match(/\s*([lLcC])\s*(.*)/))[1]);let u=l(h[2]);switch(c){case&quot;l&quot;:0===i?(e[3*t][3*n+3]=u[0].add(e[3*t][3*n]),e[3*t][3*n+1]=a(e[3*t][3*n],e[3*t][3*n+3]),e[3*t][3*n+2]=a(e[3*t][3*n+3],e[3*t][3*n])):1===i?(e[3*t+3][3*n+3]=u[0].add(e[3*t][3*n+3]),e[3*t+1][3*n+3]=a(e[3*t][3*n+3],e[3*t+3][3*n+3]),e[3*t+2][3*n+3]=a(e[3*t+3][3*n+3],e[3*t][3*n+3])):2===i?(0===n&amp;&amp;(e[3*t+3][3*n+0]=u[0].add(e[3*t+3][3*n+3])),e[3*t+3][3*n+1]=a(e[3*t+3][3*n],e[3*t+3][3*n+3]),e[3*t+3][3*n+2]=a(e[3*t+3][3*n+3],e[3*t+3][3*n])):(e[3*t+1][3*n]=a(e[3*t][3*n],e[3*t+3][3*n]),e[3*t+2][3*n]=a(e[3*t+3][3*n],e[3*t][3*n]));break;case&quot;L&quot;:0===i?(e[3*t][3*n+3]=u[0],e[3*t][3*n+1]=a(e[3*t][3*n],e[3*t][3*n+3]),e[3*t][3*n+2]=a(e[3*t][3*n+3],e[3*t][3*n])):1===i?(e[3*t+3][3*n+3]=u[0],e[3*t+1][3*n+3]=a(e[3*t][3*n+3],e[3*t+3][3*n+3]),e[3*t+2][3*n+3]=a(e[3*t+3][3*n+3],e[3*t][3*n+3])):2===i?(0===n&amp;&amp;(e[3*t+3][3*n+0]=u[0]),e[3*t+3][3*n+1]=a(e[3*t+3][3*n],e[3*t+3][3*n+3]),e[3*t+3][3*n+2]=a(e[3*t+3][3*n+3],e[3*t+3][3*n])):(e[3*t+1][3*n]=a(e[3*t][3*n],e[3*t+3][3*n]),e[3*t+2][3*n]=a(e[3*t+3][3*n],e[3*t][3*n]));break;case&quot;c&quot;:0===i?(e[3*t][3*n+1]=u[0].add(e[3*t][3*n]),e[3*t][3*n+2]=u[1].add(e[3*t][3*n]),e[3*t][3*n+3]=u[2].add(e[3*t][3*n])):1===i?(e[3*t+1][3*n+3]=u[0].add(e[3*t][3*n+3]),e[3*t+2][3*n+3]=u[1].add(e[3*t][3*n+3]),e[3*t+3][3*n+3]=u[2].add(e[3*t][3*n+3])):2===i?(e[3*t+3][3*n+2]=u[0].add(e[3*t+3][3*n+3]),e[3*t+3][3*n+1]=u[1].add(e[3*t+3][3*n+3]),0===n&amp;&amp;(e[3*t+3][3*n+0]=u[2].add(e[3*t+3][3*n+3]))):(e[3*t+2][3*n]=u[0].add(e[3*t+3][3*n]),e[3*t+1][3*n]=u[1].add(e[3*t+3][3*n]));break;case&quot;C&quot;:0===i?(e[3*t][3*n+1]=u[0],e[3*t][3*n+2]=u[1],e[3*t][3*n+3]=u[2]):1===i?(e[3*t+1][3*n+3]=u[0],e[3*t+2][3*n+3]=u[1],e[3*t+3][3*n+3]=u[2]):2===i?(e[3*t+3][3*n+2]=u[0],e[3*t+3][3*n+1]=u[1],0===n&amp;&amp;(e[3*t+3][3*n+0]=u[2])):(e[3*t+2][3*n]=u[0],e[3*t+1][3*n]=u[1]);break;default:console.error(&quot;mesh.js: &quot;+c+&quot; invalid path type.&quot;)}if(0===t&amp;&amp;0===n||r&gt;0){let e=window.getComputedStyle(o[r]).stopColor.match(/^rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i),a=window.getComputedStyle(o[r]).stopOpacity,h=255;a&amp;&amp;(h=Math.floor(255*a)),e&amp;&amp;(0===i?(s[t][n]=[],s[t][n][0]=Math.floor(e[1]),s[t][n][1]=Math.floor(e[2]),s[t][n][2]=Math.floor(e[3]),s[t][n][3]=h):1===i?(s[t][n+1]=[],s[t][n+1][0]=Math.floor(e[1]),s[t][n+1][1]=Math.floor(e[2]),s[t][n+1][2]=Math.floor(e[3]),s[t][n+1][3]=h):2===i?(s[t+1][n+1]=[],s[t+1][n+1][0]=Math.floor(e[1]),s[t+1][n+1][1]=Math.floor(e[2]),s[t+1][n+1][2]=Math.floor(e[3]),s[t+1][n+1][3]=h):3===i&amp;&amp;(s[t+1][n]=[],s[t+1][n][0]=Math.floor(e[1]),s[t+1][n][1]=Math.floor(e[2]),s[t+1][n][2]=Math.floor(e[3]),s[t+1][n][3]=h))}}e[3*t+1][3*n+1]=new x,e[3*t+1][3*n+2]=new x,e[3*t+2][3*n+1]=new x,e[3*t+2][3*n+2]=new x,e[3*t+1][3*n+1].x=(-4*e[3*t][3*n].x+6*(e[3*t][3*n+1].x+e[3*t+1][3*n].x)+-2*(e[3*t][3*n+3].x+e[3*t+3][3*n].x)+3*(e[3*t+3][3*n+1].x+e[3*t+1][3*n+3].x)+-1*e[3*t+3][3*n+3].x)/9,e[3*t+1][3*n+2].x=(-4*e[3*t][3*n+3].x+6*(e[3*t][3*n+2].x+e[3*t+1][3*n+3].x)+-2*(e[3*t][3*n].x+e[3*t+3][3*n+3].x)+3*(e[3*t+3][3*n+2].x+e[3*t+1][3*n].x)+-1*e[3*t+3][3*n].x)/9,e[3*t+2][3*n+1].x=(-4*e[3*t+3][3*n].x+6*(e[3*t+3][3*n+1].x+e[3*t+2][3*n].x)+-2*(e[3*t+3][3*n+3].x+e[3*t][3*n].x)+3*(e[3*t][3*n+1].x+e[3*t+2][3*n+3].x)+-1*e[3*t][3*n+3].x)/9,e[3*t+2][3*n+2].x=(-4*e[3*t+3][3*n+3].x+6*(e[3*t+3][3*n+2].x+e[3*t+2][3*n+3].x)+-2*(e[3*t+3][3*n].x+e[3*t][3*n+3].x)+3*(e[3*t][3*n+2].x+e[3*t+2][3*n].x)+-1*e[3*t][3*n].x)/9,e[3*t+1][3*n+1].y=(-4*e[3*t][3*n].y+6*(e[3*t][3*n+1].y+e[3*t+1][3*n].y)+-2*(e[3*t][3*n+3].y+e[3*t+3][3*n].y)+3*(e[3*t+3][3*n+1].y+e[3*t+1][3*n+3].y)+-1*e[3*t+3][3*n+3].y)/9,e[3*t+1][3*n+2].y=(-4*e[3*t][3*n+3].y+6*(e[3*t][3*n+2].y+e[3*t+1][3*n+3].y)+-2*(e[3*t][3*n].y+e[3*t+3][3*n+3].y)+3*(e[3*t+3][3*n+2].y+e[3*t+1][3*n].y)+-1*e[3*t+3][3*n].y)/9,e[3*t+2][3*n+1].y=(-4*e[3*t+3][3*n].y+6*(e[3*t+3][3*n+1].y+e[3*t+2][3*n].y)+-2*(e[3*t+3][3*n+3].y+e[3*t][3*n].y)+3*(e[3*t][3*n+1].y+e[3*t+2][3*n+3].y)+-1*e[3*t][3*n+3].y)/9,e[3*t+2][3*n+2].y=(-4*e[3*t+3][3*n+3].y+6*(e[3*t+3][3*n+2].y+e[3*t+2][3*n+3].y)+-2*(e[3*t+3][3*n].y+e[3*t][3*n+3].y)+3*(e[3*t][3*n+2].y+e[3*t+2][3*n].y)+-1*e[3*t][3*n].y)/9}}this.nodes=e,this.colors=s}paintMesh(t,e){let s=(this.nodes.length-1)/3,r=(this.nodes[0].length-1)/3;if(&quot;bilinear&quot;===this.type||s&lt;2||r&lt;2){let n;for(let o=0;o&lt;s;++o)for(let s=0;s&lt;r;++s){let r=[];for(let t=3*o,e=3*o+4;t&lt;e;++t)r.push(this.nodes[t].slice(3*s,3*s+4));let i=[];i.push(this.colors[o].slice(s,s+2)),i.push(this.colors[o+1].slice(s,s+2)),(n=new m(r,i)).paint(t,e)}}else{let n,o,a,h,l,d,u;const x=s,g=r;s++,r++;let w=new Array(s);for(let t=0;t&lt;s;++t){w[t]=new Array(r);for(let e=0;e&lt;r;++e)w[t][e]=[],w[t][e][0]=this.nodes[3*t][3*e],w[t][e][1]=this.colors[t][e]}for(let t=0;t&lt;s;++t)for(let e=0;e&lt;r;++e)0!==t&amp;&amp;t!==x&amp;&amp;(n=i(w[t-1][e][0],w[t][e][0]),o=i(w[t+1][e][0],w[t][e][0]),w[t][e][2]=c(w[t-1][e][1],w[t][e][1],w[t+1][e][1],n,o)),0!==e&amp;&amp;e!==g&amp;&amp;(n=i(w[t][e-1][0],w[t][e][0]),o=i(w[t][e+1][0],w[t][e][0]),w[t][e][3]=c(w[t][e-1][1],w[t][e][1],w[t][e+1][1],n,o));for(let t=0;t&lt;r;++t){w[0][t][2]=[],w[x][t][2]=[];for(let e=0;e&lt;4;++e)n=i(w[1][t][0],w[0][t][0]),o=i(w[x][t][0],w[x-1][t][0]),w[0][t][2][e]=n&gt;0?2*(w[1][t][1][e]-w[0][t][1][e])/n-w[1][t][2][e]:0,w[x][t][2][e]=o&gt;0?2*(w[x][t][1][e]-w[x-1][t][1][e])/o-w[x-1][t][2][e]:0}for(let t=0;t&lt;s;++t){w[t][0][3]=[],w[t][g][3]=[];for(let e=0;e&lt;4;++e)n=i(w[t][1][0],w[t][0][0]),o=i(w[t][g][0],w[t][g-1][0]),w[t][0][3][e]=n&gt;0?2*(w[t][1][1][e]-w[t][0][1][e])/n-w[t][1][3][e]:0,w[t][g][3][e]=o&gt;0?2*(w[t][g][1][e]-w[t][g-1][1][e])/o-w[t][g-1][3][e]:0}for(let s=0;s&lt;x;++s)for(let r=0;r&lt;g;++r){let n=i(w[s][r][0],w[s+1][r][0]),o=i(w[s][r+1][0],w[s+1][r+1][0]),c=i(w[s][r][0],w[s][r+1][0]),x=i(w[s+1][r][0],w[s+1][r+1][0]),g=[[],[],[],[]];for(let t=0;t&lt;4;++t){(d=[])[0]=w[s][r][1][t],d[1]=w[s+1][r][1][t],d[2]=w[s][r+1][1][t],d[3]=w[s+1][r+1][1][t],d[4]=w[s][r][2][t]*n,d[5]=w[s+1][r][2][t]*n,d[6]=w[s][r+1][2][t]*o,d[7]=w[s+1][r+1][2][t]*o,d[8]=w[s][r][3][t]*c,d[9]=w[s+1][r][3][t]*x,d[10]=w[s][r+1][3][t]*c,d[11]=w[s+1][r+1][3][t]*x,d[12]=0,d[13]=0,d[14]=0,d[15]=0,u=f(d);for(let e=0;e&lt;9;++e){g[t][e]=[];for(let s=0;s&lt;9;++s)g[t][e][s]=p(u,e/8,s/8),g[t][e][s]&gt;255?g[t][e][s]=255:g[t][e][s]&lt;0&amp;&amp;(g[t][e][s]=0)}}h=[];for(let t=3*s,e=3*s+4;t&lt;e;++t)h.push(this.nodes[t].slice(3*r,3*r+4));l=y(h);for(let s=0;s&lt;8;++s)for(let r=0;r&lt;8;++r)(a=new m(l[s][r],[[[g[0][s][r],g[1][s][r],g[2][s][r],g[3][s][r]],[g[0][s][r+1],g[1][s][r+1],g[2][s][r+1],g[3][s][r+1]]],[[g[0][s+1][r],g[1][s+1][r],g[2][s+1][r],g[3][s+1][r]],[g[0][s+1][r+1],g[1][s+1][r+1],g[2][s+1][r+1],g[3][s+1][r+1]]]])).paint(t,e)}}}transform(t){if(t instanceof x)for(let e=0,s=this.nodes.length;e&lt;s;++e)for(let s=0,r=this.nodes[0].length;s&lt;r;++s)this.nodes[e][s]=this.nodes[e][s].add(t);else if(t instanceof g)for(let e=0,s=this.nodes.length;e&lt;s;++e)for(let s=0,r=this.nodes[0].length;s&lt;r;++s)this.nodes[e][s]=this.nodes[e][s].transform(t)}scale(t){for(let e=0,s=this.nodes.length;e&lt;s;++e)for(let s=0,r=this.nodes[0].length;s&lt;r;++s)this.nodes[e][s]=this.nodes[e][s].scale(t)}}document.querySelectorAll(&quot;rect,circle,ellipse,path,text&quot;).forEach((r,n)=&gt;{let o=r.getAttribute(&quot;id&quot;);o||(o=&quot;patchjs_shape&quot;+n,r.setAttribute(&quot;id&quot;,o));const i=r.style.fill.match(/^url\(\s*&quot;?\s*#([^\s&quot;]+)&quot;?\s*\)/),a=r.style.stroke.match(/^url\(\s*&quot;?\s*#([^\s&quot;]+)&quot;?\s*\)/);if(i&amp;&amp;i[1]){const a=document.getElementById(i[1]);if(a&amp;&amp;&quot;meshgradient&quot;===a.nodeName){const i=r.getBBox();let l=document.createElementNS(s,&quot;canvas&quot;);d(l,{width:i.width,height:i.height});const c=l.getContext(&quot;2d&quot;);let u=c.createImageData(i.width,i.height);const f=new b(a);&quot;objectBoundingBox&quot;===a.getAttribute(&quot;gradientUnits&quot;)&amp;&amp;f.scale(new x(i.width,i.height));const p=a.getAttribute(&quot;gradientTransform&quot;);null!=p&amp;&amp;f.transform(h(p)),&quot;userSpaceOnUse&quot;===a.getAttribute(&quot;gradientUnits&quot;)&amp;&amp;f.transform(new x(-i.x,-i.y)),f.paintMesh(u.data,l.width),c.putImageData(u,0,0);const y=document.createElementNS(t,&quot;image&quot;);d(y,{width:i.width,height:i.height,x:i.x,y:i.y});let g=l.toDataURL();y.setAttributeNS(e,&quot;xlink:href&quot;,g),r.parentNode.insertBefore(y,r),r.style.fill=&quot;none&quot;;const w=document.createElementNS(t,&quot;use&quot;);w.setAttributeNS(e,&quot;xlink:href&quot;,&quot;#&quot;+o);const m=&quot;patchjs_clip&quot;+n,M=document.createElementNS(t,&quot;clipPath&quot;);M.setAttribute(&quot;id&quot;,m),M.appendChild(w),r.parentElement.insertBefore(M,r),y.setAttribute(&quot;clip-path&quot;,&quot;url(#&quot;+m+&quot;)&quot;),u=null,l=null,g=null}}if(a&amp;&amp;a[1]){const o=document.getElementById(a[1]);if(o&amp;&amp;&quot;meshgradient&quot;===o.nodeName){const i=parseFloat(r.style.strokeWidth.slice(0,-2))*(parseFloat(r.style.strokeMiterlimit)||parseFloat(r.getAttribute(&quot;stroke-miterlimit&quot;))||1),a=r.getBBox(),l=Math.trunc(a.width+i),c=Math.trunc(a.height+i),u=Math.trunc(a.x-i/2),f=Math.trunc(a.y-i/2);let p=document.createElementNS(s,&quot;canvas&quot;);d(p,{width:l,height:c});const y=p.getContext(&quot;2d&quot;);let g=y.createImageData(l,c);const w=new b(o);&quot;objectBoundingBox&quot;===o.getAttribute(&quot;gradientUnits&quot;)&amp;&amp;w.scale(new x(l,c));const m=o.getAttribute(&quot;gradientTransform&quot;);null!=m&amp;&amp;w.transform(h(m)),&quot;userSpaceOnUse&quot;===o.getAttribute(&quot;gradientUnits&quot;)&amp;&amp;w.transform(new x(-u,-f)),w.paintMesh(g.data,p.width),y.putImageData(g,0,0);const M=document.createElementNS(t,&quot;image&quot;);d(M,{width:l,height:c,x:0,y:0});let S=p.toDataURL();M.setAttributeNS(e,&quot;xlink:href&quot;,S);const k=&quot;pattern_clip&quot;+n,A=document.createElementNS(t,&quot;pattern&quot;);d(A,{id:k,patternUnits:&quot;userSpaceOnUse&quot;,width:l,height:c,x:u,y:f}),A.appendChild(M),o.parentNode.appendChild(A),r.style.stroke=&quot;url(#&quot;+k+&quot;)&quot;,g=null,p=null,S=null}}})}();
+</script>
+</svg>
