@@ -213,107 +213,45 @@ def gradient_markup(element, shift):
     return f'<{tag} {attributes}>{stops}</{tag}>'
 
 
+def element_markup(element, indent):
+    """One path, or a group with its transform and its paths, kept in the order Inkscape drew them."""
+    tag = element.tag.replace(SVG, '')
+    if tag == 'path':
+        return indent + markup('path', attributes_of(element)) + '\n'
+    if tag == 'g':
+        inner = ''.join(element_markup(child, indent + '  ') for child in element)
+        if not inner:
+            return ''
+        transform = element.get('transform')
+        opening = f'<g transform="{trim(transform)}">' if transform else '<g>'
+        return f'{indent}{opening}\n{inner}{indent}</g>\n'
+    return ''    # the editor's own bookkeeping (namedview, metadata), and the defs, which are written separately
+
+
 def main(source):
     root = ET.parse(source).getroot()
-    by_id = {element.get('id'): element for element in root.iter() if element.get('id')}
+    if root.find('.//' + SVG + 'mask') is not None or root.find('.//' + SVG + 'clipPath') is not None:
+        raise SystemExit('This drawing uses a mask or a clip path. Release it in Inkscape (Object, Mask or Clip, Release) and cut the shapes by hand, then run this again.')
 
-    # The file's layout: the brackets, ring and rope at the top level, the anchor's body in a
-    # masked group holding a clipped group, and the stock in its own turned group.
-    masked_group = next(g for g in root.findall(SVG + 'g') if g.get('mask'))
-    clipped_group = next(g for g in masked_group.findall(SVG + 'g') if g.get('clip-path'))
-    stock_group = next(g for g in root.findall(SVG + 'g') if not g.get('mask'))
-    body_matrix = compose(matrix_of(masked_group.get('transform')), matrix_of(clipped_group.get('transform')))
+    gradients = {}
+    for element in root.iter():
+        tag = element.tag.replace(SVG, '')
+        if tag == 'linearGradient':
+            vector = {name: element.get(name) for name in GRADIENT_ATTRIBUTES if element.get(name) is not None}
+            vector['id'] = element.get('id')
+            vector['gradientUnits'] = 'userSpaceOnUse'
+            gradients[element.get('id')] = markup('linearGradient', {key: vector[key] for key in ('id', 'gradientUnits', 'x1', 'y1', 'x2', 'y2', 'gradientTransform') if key in vector}, stops_of(element))
+        elif tag == 'meshgradient':
+            if element.get('id') not in MESH_STAND_INS:
+                raise SystemExit(f'No stand-in is listed for the mesh gradient "{element.get("id")}". Add its vector and two colors to MESH_STAND_INS.')
+            x1, y1, x2, y2, top, bottom = MESH_STAND_INS[element.get('id')]
+            stops = f'<stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/>'
+            gradients[element.get('id')] = markup('linearGradient', {'id': element.get('id'), 'gradientUnits': 'userSpaceOnUse', 'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2}, stops)
 
-    def clip_shape(reference):
-        clip = by_id[re.search(r'#([\w-]+)', reference).group(1)]
-        return unary_union([polygon_of(path.get('d'), matrix_of(path.get('transform'))) for path in clip.findall(SVG + 'path')])
-
-    # The outline everything inside the anchor is clipped to, and the gaps the mask cuts in it.
-    outline = affinity.affine_transform(clip_shape(clipped_group.get('clip-path')), body_matrix)
-    mask = by_id[re.search(r'#([\w-]+)', masked_group.get('mask')).group(1)]
-    gaps = []
-    for child in mask:
-        if child.tag == SVG + 'path':
-            gaps.append(stroke_of(child.get('d'), matrix_of(child.get('transform')), float(child.get('stroke-width'))))
-        elif child.tag == SVG + 'rect' and child.get('fill') != '#fff':
-            x, y = float(child.get('x')), float(child.get('y'))
-            rect = box(x, y, x + float(child.get('width')), y + float(child.get('height')))
-            gaps.append(affinity.affine_transform(rect, matrix_of(child.get('transform'))))
-    gaps = affinity.affine_transform(unary_union(gaps), matrix_of(masked_group.get('transform')))
-
-    body_paths = ''
-    gradients_used = []
-    for path in clipped_group:
-        if path.tag == SVG + 'path':
-            shape = polygon_of(path.get('d'), matrix_of(path.get('transform')))
-        else:
-            x, y = float(path.get('x')), float(path.get('y'))
-            shape = affinity.affine_transform(box(x, y, x + float(path.get('width')), y + float(path.get('height'))), matrix_of(path.get('transform')))
-        shape = affinity.affine_transform(shape, body_matrix).intersection(outline).difference(gaps)
-        if path.get('clip-path'):
-            shape = shape.intersection(affinity.affine_transform(clip_shape(path.get('clip-path')), body_matrix))
-
-        style = path.get('style') or ''
-        fill = path.get('fill')
-        match = re.search(r'fill:\s*([^;]+)', style)
-        if match:
-            fill = match.group(1).strip()
-        if 'meshgradient' in fill:
-            fill = 'url(#lit)'
-        elif fill.startswith('url('):
-            gradients_used.append((re.search(r'#([\w-]+)', fill).group(1), body_matrix))
-        d = shape_to_d(shape)
-        if d:
-            body_paths += f'  <path fill="{fill}" d="{d}"/>\n'
-
-    top_level = {}
-    for path in root.findall(SVG + 'path'):
-        style = path.get('style') or ''
-        fill = path.get('fill') or 'none'
-        match = re.search(r'fill:\s*([^;]+)', style)
-        if match:
-            fill = match.group(1).strip()
-        if path.get('stroke') and path.get('stroke') != 'none' or 'stroke:url' in style:
-            stroke = path.get('stroke')
-            match = re.search(r'stroke:\s*([^;]+)', style)
-            if match:
-                stroke = match.group(1).strip()
-            gradients_used.append((re.search(r'#([\w-]+)', stroke).group(1), [1, 0, 0, 1, 0, 0]))
-            shape = stroke_of(path.get('d'), matrix_of(path.get('transform')), float(path.get('stroke-width')))
-            top_level[path.get('id')] = f'  <path fill="none" stroke="{stroke}" stroke-width="{path.get("stroke-width")}" stroke-linecap="round" d="{trim(path.get("d"))}"/>\n'
-            continue
-        if fill.startswith('url('):
-            gradients_used.append((re.search(r'#([\w-]+)', fill).group(1), [1, 0, 0, 1, 0, 0]))
-        top_level[path.get('id')] = f'  <path fill="{fill}" d="{trim(path.get("d"))}"/>\n'
-
-    stock_paths = ''
-    for path in stock_group.findall(SVG + 'path'):
-        style = path.get('style') or ''
-        fill = path.get('fill')
-        match = re.search(r'fill:\s*([^;]+)', style)
-        if match:
-            fill = match.group(1).strip()
-        if fill.startswith('url('):
-            gradients_used.append((re.search(r'#([\w-]+)', fill).group(1), [1, 0, 0, 1, 0, 0]))
-        stock_paths += f'    <path fill="{fill}" d="{trim(path.get("d"))}"/>\n'
-
-    defs = ''
-    seen = set()
-    for name, shift in gradients_used:
-        if name in seen:
-            continue
-        seen.add(name)
-        defs += '    ' + gradient_markup(by_id[name], shift) + '\n'
-    # The lit side, top of the shank to the crown, in the mesh gradient's two colors.
-    defs += f'    <linearGradient id="lit" gradientUnits="userSpaceOnUse" x1="470" y1="330" x2="400" y2="690"><stop offset="0" stop-color="{LIT_TOP}"/><stop offset="1" stop-color="{LIT_BOTTOM}"/></linearGradient>\n'
-
-    order = list(top_level.values())
-    drawing = (
-        '  <defs>\n' + defs + '  </defs>\n'
-        + ''.join(order)
-        + body_paths
-        + f'  <g transform="{stock_group.get("transform")}">\n' + stock_paths + '  </g>\n'
-    )
+    used = set(re.findall(r'url\(#([\w-]+)\)', ET.tostring(root, encoding='unicode')))
+    defs = ''.join(f'    {gradients[name]}\n' for name in gradients if name in used)
+    shapes = ''.join(element_markup(child, '  ') for child in root)
+    drawing = '  <defs>\n' + defs + '  </defs>\n' + shapes
 
     logo = f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Steadfast Code" viewBox="{VIEW_BOX}">\n{drawing}</svg>\n'
     open('logo.svg', 'w').write(logo)
