@@ -238,6 +238,14 @@ footer.site .copyright-line { margin: .6rem 0 0; font-size: .78rem; color: var(-
   .bar { grid-template-columns: 6.5rem 1fr auto; font-size: .88rem; }
 }
 
+/* On the narrowest phones the label and the figures fill the row between them, so the bar itself
+   goes on a line of its own underneath instead of being squeezed to nothing (or, with a three-digit
+   KB figure, pushing the page sideways). */
+@media (max-width: 380px) {
+  .bar { grid-template-columns: 1fr auto; row-gap: .35rem; }
+  .bar .track { grid-column: 1 / -1; order: 3; }
+}
+
 /* ------------------------------------------------------------------ motion
    Light and quick: the hero rises in, cards fade up as they scroll into view, pages cross-fade.
    Nothing moves for anyone who has asked their system not to, and nothing depends on the script:
