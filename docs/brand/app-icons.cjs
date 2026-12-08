@@ -6,7 +6,7 @@
 // are what was shipped before Daniel redrew the logo in Inkscape (2026-12-07), so only the drawing
 // changes when this is re-run.
 //
-// Run from the repo root, after docs/brand/from-inkscape.py: node docs/brand/app-icons.cjs
+// Run from the repo root, after docs/brand/from-inkscape.py (which now writes into public/ itself): node docs/brand/app-icons.cjs
 // Needs Playwright with its Chromium (in a cloud session, require('playwright') works as it is).
 const fs = require('fs');
 const path = require('path');
