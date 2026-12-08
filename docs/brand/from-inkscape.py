@@ -16,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 SVG = '{http://www.w3.org/2000/svg}'
+XLINK_HREF = '{http://www.w3.org/1999/xlink}href'
 NAVY = '#0b151f'
 VIEW_BOX = '118 278 724 428'
 FAVICON_VIEW_BOX = '110 122 740 740'
@@ -104,13 +105,22 @@ def main(source, folder):
         if root.find('.//' + SVG + unwanted) is not None:
             raise SystemExit(f'This drawing has a {unwanted}, which the site logo does not use. Take it out in Inkscape so every shape is a plain path, then run this again.')
 
+    by_id = {element.get('id'): element for element in root.iter(SVG + 'linearGradient')}
+
+    def with_stops(gradient):
+        """The gradient that holds the colors. When Inkscape reuses a set of colors on another
+        shape, it writes a gradient with no stops of its own that points at the one that has them."""
+        while len(gradient) == 0 and gradient.get(XLINK_HREF):
+            gradient = by_id[gradient.get(XLINK_HREF).lstrip('#')]
+        return gradient
+
     gradients = {}
-    for element in root.iter(SVG + 'linearGradient'):
+    for element in by_id.values():
         vector = {'id': element.get('id'), 'gradientUnits': 'userSpaceOnUse'}
         for name in GRADIENT_ATTRIBUTES:
             if element.get(name) is not None:
                 vector[name] = trim(element.get(name))
-        gradients[element.get('id')] = markup('linearGradient', vector, stops_of(element))
+        gradients[element.get('id')] = markup('linearGradient', vector, stops_of(with_stops(element)))
 
     shapes = ''.join(element_markup(child, '  ') for child in root)
     used = set(re.findall(r'url\(#([\w-]+)\)', shapes))
