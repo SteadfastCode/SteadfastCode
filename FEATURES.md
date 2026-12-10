@@ -16,13 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-
-
-
-
-## Proposed
-
-- [ ] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log** [proposed]
+- [ ] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log**
   Daniel asked for this on 2026-12-10 (tech E&O insurance application) and said to do what's needed
   to ship it. PR: https://github.com/SteadfastCode/SteadfastCode/pull/10
   Steps: 1. Before the merge, run migrations 0029 then 0030 on steadfast-intake (both additive: 0029
@@ -38,6 +32,8 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   as usual. The agreement.ts change is Daniel's own ask. 4. After deploy: /admin/complaints loads
   and shows 'No complaints logged.'; an unsigned project's contract shows the two new lines. 5.
   Follow docs/go-live/2026-12-10-contract-complaints.md, and delete it on main once the checks pass.
+
+## Proposed
 
 ## Blocked Items
 
