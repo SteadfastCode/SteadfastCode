@@ -4,10 +4,10 @@
     "SCS-005": {
       "order": 1,
       "title": "Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log",
-      "status": "pending",
-      "attempts": 0,
+      "status": "claimed",
+      "attempts": 1,
       "cluster": null,
-      "branch": null,
+      "branch": "routine/item/SCS-005",
       "dependsOn": [],
       "needsHuman": false,
       "proposed": false,
@@ -15,8 +15,8 @@
       "distribute": null,
       "coldReview": false,
       "notBefore": null,
-      "claimedAtUtc": null,
-      "runId": null,
+      "claimedAtUtc": "2026-12-10T04:10:27.939Z",
+      "runId": "2026-12-10T04:09:13.126Z",
       "lastFail": null
     },
     "SCS-004": {

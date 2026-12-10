@@ -16,7 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [ ] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log** [priority]
+- [x] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log** [priority]
   Daniel asked for this on 2026-12-10 (tech E&O insurance application) and said to do what's needed
   to ship it. PR: https://github.com/SteadfastCode/SteadfastCode/pull/10
   Steps: 1. Before the merge, run migrations 0029 then 0030 on steadfast-intake (both additive: 0029
