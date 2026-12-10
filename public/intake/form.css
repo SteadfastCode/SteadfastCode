@@ -19,6 +19,15 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 0 0 14px; }
   .muted { color: var(--muted); font-size: .9rem; }
   button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 10px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+  /* The admin app scrolled sideways on a phone (Daniel, 2026-12-10). One cause was a button holding a
+     long email or address with no place to break, like a project's "Email it to …": it grew past the
+     screen. A button now stays inside its column and breaks a long word to fit. break-word, not
+     anywhere, so a short label such as "Rebuild" never splits when a row is tight. */
+  button, .btn { max-width: 100%; overflow-wrap: break-word; }
+  /* And a backstop for anything else a few pixels too wide: the page itself never pans sideways.
+     clip rather than hidden on <html>, so it doesn't make a new scroll container and sticky bars
+     keep working. Wide tables and code keep their own horizontal scroll inside their boxes. */
+  html { overflow-x: clip; }
   /* Text on the accent is dark in dark mode: white on the light blue was 2.3:1 and read as disabled. */
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button:not(:disabled):hover, .btn:hover { background: var(--hover); border-color: var(--accent); }
