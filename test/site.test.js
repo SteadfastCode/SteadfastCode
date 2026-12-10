@@ -16,7 +16,7 @@ const pages = fs.existsSync(dist)
   : [];
 const read = (p) => fs.readFileSync(p, 'utf8');
 const rel = (p) => path.relative(dist, p);
-const expected = ['index.html', 'websites.html', 'seo.html', 'work.html', 'software.html', 'about.html', 'contact.html', 'privacy.html', '404.html'];
+const expected = ['index.html', 'websites.html', 'seo.html', 'work.html', 'software.html', 'about.html', 'contact.html', 'complaints.html', 'privacy.html', '404.html'];
 
 test('the build exists and has every page', () => {
   assert.ok(pages.length >= expected.length, 'run `yarn build` first');

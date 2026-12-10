@@ -3,12 +3,19 @@
 //
 //   open → acknowledged → resolved
 //                       → escalated (handed to the insurer or a lawyer: a claim, or a threat of one)
+//   open → dismissed (spam, or not a complaint after all)
 //
 // Daniel moves it, on /admin/complaints. The promise in the process is an answer within two
-// business days, so a complaint still open after that is late, and the page says so.
+// business days, so a complaint nobody has acknowledged by then is late, and the page says so.
+//
+// Since 2026-12-10 complaints also come in on their own (migrations/0032_complaints_inbound.sql):
+// the form at /complaints (source 'form') and mail to complaints@steadfastcode.tech (source 'email',
+// through workers/complaints-mail). A form complaint gets a receipt by email, which stamps
+// acknowledged_on, and stays 'open' until Daniel has looked at it.
 
-export const CHANNELS = ['email', 'phone', 'message', 'in-person', 'review', 'other'];
+export const CHANNELS = ['form', 'email', 'phone', 'message', 'in-person', 'review', 'other'];
 export const CHANNEL_LABEL = {
+  form: 'Website form',
   email: 'Email',
   phone: 'Phone',
   message: 'Client message',
@@ -17,13 +24,17 @@ export const CHANNEL_LABEL = {
   other: 'Other',
 };
 
-export const STATUSES = ['open', 'acknowledged', 'resolved', 'escalated'];
+export const STATUSES = ['open', 'acknowledged', 'resolved', 'escalated', 'dismissed'];
 export const STATUS_LABEL = {
   open: 'Open',
   acknowledged: 'Acknowledged',
   resolved: 'Resolved',
   escalated: 'Escalated',
+  dismissed: 'Dismissed',
 };
+
+/** Where a complaint came from: logged by Daniel, the site's form, or mail to the complaints address. */
+export const SOURCES = ['admin', 'form', 'email'];
 
 /** Business days Daniel has to acknowledge a complaint (docs/complaints.md). */
 export const ACK_BUSINESS_DAYS = 2;
@@ -54,9 +65,14 @@ export function ackDue(receivedOn, days = ACK_BUSINESS_DAYS) {
   return day.toISOString().slice(0, 10);
 }
 
-/** Still open past the day its acknowledgment was due. */
+/**
+ * Open, nobody has acknowledged it, and past the day that was due. Takes a row shaped by
+ * complaintFromRow (receivedOn, acknowledgedOn) or a raw database row (received_on, acknowledged_on).
+ */
 export function isLate(complaint, onDay) {
-  return complaint.status === 'open' && onDay > ackDue(complaint.receivedOn);
+  const receivedOn = complaint.receivedOn ?? complaint.received_on;
+  const acknowledgedOn = complaint.acknowledgedOn ?? complaint.acknowledged_on ?? null;
+  return complaint.status === 'open' && !acknowledgedOn && onDay > ackDue(receivedOn);
 }
 
 /** A new complaint from the form: who, what, how it came in, and the day (today if not given). */
@@ -93,8 +109,10 @@ export function complaintChange(found, body, now = new Date()) {
   if (body?.status !== undefined) {
     if (!STATUSES.includes(body.status)) return { error: 'That isn’t a status.' };
     set.status = body.status;
-    if (body.status !== 'open' && !found.acknowledged_on) set.acknowledged_on = day;
-    if ((body.status === 'resolved' || body.status === 'escalated') && !found.resolved_on) set.resolved_on = day;
+    // Dismissing spam isn't acknowledging anyone.
+    if (body.status !== 'open' && body.status !== 'dismissed' && !found.acknowledged_on) set.acknowledged_on = day;
+    const settled = body.status === 'resolved' || body.status === 'escalated' || body.status === 'dismissed';
+    if (settled && !found.resolved_on) set.resolved_on = day;
     if (body.status === 'open' || body.status === 'acknowledged') set.resolved_on = null;
   }
   if (body?.resolution !== undefined) {
@@ -120,6 +138,9 @@ export function complaintFromRow(row) {
     projectId: row.project_id,
     business: row.business ?? null,
     who: row.who,
+    email: row.email ?? null,
+    phone: row.phone ?? null,
+    source: row.source ?? 'admin',
     channel: row.channel,
     summary: row.summary,
     receivedOn: row.received_on,
@@ -140,7 +161,7 @@ export async function complaintLog(env, now = new Date()) {
   const rows = await env.INTAKE.prepare(`
     SELECT c.*, json_extract(p.answers, '$.businessName') AS business
     FROM complaints c LEFT JOIN projects p ON p.id = c.project_id
-    ORDER BY c.status IN ('resolved', 'escalated'), c.received_on DESC, c.id DESC LIMIT 1000`).all();
+    ORDER BY c.status IN ('resolved', 'escalated', 'dismissed'), c.received_on DESC, c.id DESC LIMIT 1000`).all();
   const projects = await env.INTAKE.prepare(`
     SELECT id, json_extract(answers, '$.businessName') AS business, json_extract(answers, '$.contactName') AS contact
     FROM projects ORDER BY updated_at DESC LIMIT 500`).all();
@@ -151,4 +172,101 @@ export async function complaintLog(env, now = new Date()) {
     projects: projects.results.map((p) => ({ id: p.id, name: [p.business, p.contact].filter(Boolean).join(' · ') || p.id })),
     today: onDay,
   };
+}
+
+// ---- complaints that come in on their own (2026-12-10) ----
+
+export const MAX_EMAIL = 200;
+export const MAX_PHONE = 40;
+const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+/**
+ * A complaint from the public form at /complaints: name, email, what's wrong, and optionally a
+ * phone number and the business or website it's about. The business goes in front of the summary,
+ * so the log reads as one sentence.
+ */
+export function cleanFormComplaint(fields, now = new Date()) {
+  const name = oneLine(fields?.name).slice(0, MAX_WHO);
+  const email = oneLine(fields?.email).slice(0, MAX_EMAIL);
+  const phone = oneLine(fields?.phone).slice(0, MAX_PHONE);
+  const about = oneLine(fields?.about).slice(0, 200);
+  const message = text(fields?.message).slice(0, MAX_SUMMARY);
+  if (!name) return { error: 'name' };
+  if (!looksLikeEmail(email)) return { error: 'email' };
+  if (!message) return { error: 'message' };
+  const summary = about ? `About ${about}: ${message}` : message;
+  return {
+    complaint: {
+      who: name,
+      email,
+      phone: phone || null,
+      summary: summary.slice(0, MAX_SUMMARY),
+      channel: 'form',
+      source: 'form',
+      receivedOn: today(now),
+      projectId: null,
+    },
+  };
+}
+
+/**
+ * A complaint that arrived as mail to the complaints address, as workers/complaints-mail hands it
+ * over: the sender's name and address from the From header, the subject and the plain text.
+ */
+export function cleanMailComplaint(body, now = new Date()) {
+  const email = oneLine(body?.email).slice(0, MAX_EMAIL);
+  const name = oneLine(body?.name).slice(0, MAX_WHO);
+  const subject = oneLine(body?.subject).slice(0, 200);
+  const message = text(body?.text);
+  if (!looksLikeEmail(email)) return { error: 'The sender’s address is missing.' };
+  const parts = [subject, message].filter(Boolean);
+  if (!parts.length) return { error: 'The message is empty.' };
+  return {
+    complaint: {
+      who: name || email,
+      email,
+      phone: null,
+      summary: parts.join('\n\n').slice(0, MAX_SUMMARY),
+      channel: 'email',
+      source: 'email',
+      receivedOn: today(now),
+      projectId: null,
+    },
+  };
+}
+
+/** Writes a complaint that came in on its own, and returns its id. */
+export async function fileComplaint(env, complaint, now = new Date()) {
+  const at = now.toISOString();
+  const made = await env.INTAKE.prepare('INSERT INTO complaints (project_id, who, email, phone, source, channel, summary, received_on, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(complaint.projectId, complaint.who, complaint.email, complaint.phone, complaint.source, complaint.channel, complaint.summary, complaint.receivedOn, 'open', at, at).run();
+  return made.meta?.last_row_id ?? null;
+}
+
+/** The receipt a form complaint gets by email: it counts as the acknowledgment the process promises. */
+export function receiptEmail(complaint) {
+  const firstName = complaint.who.split(' ')[0];
+  return {
+    subject: 'I got your message',
+    text: [
+      `Hi ${firstName},`,
+      '',
+      'Thanks for telling me. Your message is in my complaints log, and I read every one myself. I’ll get back to you within two business days, usually sooner, with what I’m going to do about it.',
+      '',
+      'If something on your site is broken right now, reply to this email and say so, and I’ll look at that first.',
+      '',
+      'Here’s what you sent:',
+      '',
+      complaint.summary,
+      '',
+      'Daniel Ecker',
+      'Steadfast Code',
+    ].join('\n'),
+  };
+}
+
+/** Stamps the day the receipt went out, as the acknowledgment. */
+export async function markReceiptSent(env, id, now = new Date()) {
+  await env.INTAKE.prepare('UPDATE complaints SET acknowledged_on = ?, updated_at = ? WHERE id = ? AND acknowledged_on IS NULL')
+    .bind(today(now), now.toISOString(), id).run();
 }

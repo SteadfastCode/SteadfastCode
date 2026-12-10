@@ -53,6 +53,14 @@ under `docs/research/` and `docs/hosting.md`.
   `docs/ip-checklist.md`, both written for the tech E&O application. Rules in `server/complaints.js`,
   routes `functions/api/admin/complaints/`, table `migrations/0030_complaints.sql`. Here, not in
   Plumb, which is the handyman business (Daniel).
+  Complaints also file themselves (2026-12-10, Daniel: "Can we make it automatic?"): the public
+  form at `/complaints` (footer link "Something wrong?") posts to `functions/api/complaints/`, which
+  writes the log, notifies Daniel and emails a receipt through Resend (the receipt stamps
+  `acknowledged_on`); mail to `complaints@steadfastcode.tech` is a Proton address forwarding to
+  `complaints@in.steadfastcode.tech`, Cloudflare Email Routing on that subdomain (Proton keeps the
+  apex MX), where `workers/complaints-mail` reads it (`server/mail-text.js`) and posts it to
+  `/api/complaints/inbound` with bearer `COMPLAINTS_INBOUND_SECRET`. Columns in
+  `migrations/0032_complaints_inbound.sql`.
 - **`functions/api/contact.js`** is the only public server code: a Cloudflare Pages Function that forwards the
   form to a lead intake if `CONTACT_FORWARD_URL` is set, else emails through Resend, else redirects
   with `?sent=0`. On GitHub Pages it does not run; the contact page's inline script sees the 404/405
