@@ -27,6 +27,20 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-007) Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log** [proposed]
+  Daniel asked for this on 2026-12-10 ("Can we make it automatic?") and said to do what's needed.
+  PR: https://github.com/SteadfastCode/SteadfastCode/pull/13
+  Follow docs/go-live/2026-12-10-complaints-inbound.md on the branch: 1. Before the merge, migration
+  0032_complaints_inbound.sql on steadfast-intake (additive: three new columns). Check:
+  pragma_table_info('complaints') lists email, phone, source. 2. git merge --no-ff
+  origin/claude/project-thread-wy142e, then yarn gate (not run in the cloud: yarn's host was blocked
+  there). PR and merge. 3. After the deploy: /complaints shows the form and the footer links it. Do
+  not send a test complaint from the form; Daniel will. 4. Steps 3 and 4 of the checklist (the
+  COMPLAINTS_INBOUND_SECRET Pages secret, then wrangler deploy of workers/complaints-mail with the
+  same secret) if the token allows; otherwise note them as left for a box session. 5. Steps 5 and 6
+  (Cloudflare Email Routing on the in subdomain, the Proton address and forward) are Daniel's; leave
+  the checklist on main until he has done them.
+
 ## Blocked Items
 
 ## Completed Items

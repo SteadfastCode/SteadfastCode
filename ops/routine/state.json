@@ -19,6 +19,24 @@
       "runId": null,
       "lastFail": null
     },
+    "SCS-007": {
+      "order": 2,
+      "title": "Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log",
+      "status": "pending",
+      "attempts": 0,
+      "cluster": null,
+      "branch": null,
+      "dependsOn": [],
+      "needsHuman": false,
+      "proposed": true,
+      "priority": false,
+      "distribute": null,
+      "coldReview": false,
+      "notBefore": null,
+      "claimedAtUtc": null,
+      "runId": null,
+      "lastFail": null
+    },
     "SCS-005": {
       "order": null,
       "title": "Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log",
