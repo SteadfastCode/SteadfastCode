@@ -1877,11 +1877,22 @@ export async function mountProject(o) {
     document.addEventListener('click', (e) => { if (!fab.contains(e.target)) show(false); });
     fab.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { show(false); main.focus(); } });
     document.body.appendChild(fab);
-    // Just above the build bar, however tall it wraps (and 20px up when there's no bar).
-    const lift = () => { const h = bar.hidden || getComputedStyle(bar).display === 'none' ? 0 : bar.getBoundingClientRect().height; fab.style.bottom = `${Math.round(h) + 16}px`; };
+    // Just above the build bar, however tall it wraps (and 16px up when there's no bar). Measured
+    // from the bar's top edge, not its height: in the app the tab bar sits under the build bar and
+    // raises it, and going by height alone put this button on top of Rebuild (Daniel, 2026-12-10).
+    const lift = () => {
+      const barShown = !bar.hidden && getComputedStyle(bar).display !== 'none';
+      let fromBottom = 0;
+      if (barShown) fromBottom = window.innerHeight - bar.getBoundingClientRect().top;
+      fab.style.bottom = `${Math.max(0, Math.round(fromBottom)) + 16}px`;
+    };
     lift();
     if (window.ResizeObserver) new ResizeObserver(lift).observe(bar);
     new MutationObserver(lift).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
+    addEventListener('resize', lift);
+    // The app sets the tab bar's height (--tabs-h, inline on <html>) and hides the bar while typing
+    // (a class on <html>); both move the build bar without resizing it.
+    new MutationObserver(lift).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
   }
 
   const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></g></svg>';
