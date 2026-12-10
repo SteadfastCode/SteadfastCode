@@ -16,10 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-
-## Proposed
-
-- [ ] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)** [proposed]
+- [ ] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)**
   Merge origin/claude/project-thread-cisivz into the worktree with --no-ff (PR
   https://github.com/SteadfastCode/SteadfastCode/pull/12). Follow the branch's checklist
   docs/go-live/2026-12-10-admin-nav-bell.md: BEFORE the merge, run
@@ -27,6 +24,8 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   FROM notifications WHERE read_at IS NULL answers 0 and PRAGMA table_info(complaints) lists
   reminded. Then yarn gate, PR and merge as usual, then check GET /api/admin/notifications answers
   200. Delete the checklist on main last.
+
+## Proposed
 
 ## Blocked Items
 
