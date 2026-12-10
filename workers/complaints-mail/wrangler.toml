@@ -1,0 +1,14 @@
+# The complaints mailbox Worker (2026-12-10). Deploy from the box:
+#   ~/repos/steadfast-analytics/node_modules/.bin/wrangler deploy -c workers/complaints-mail/wrangler.toml
+# Secret: COMPLAINTS_INBOUND_SECRET, the same value as the Pages project's secret of that name.
+# The Email Routing rule (complaints@in.steadfastcode.tech → this Worker) is set in the dashboard;
+# see docs/go-live/2026-12-10-complaints-inbound.md.
+name = "steadfast-complaints-mail"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+COMPLAINTS_INBOUND_URL = "https://steadfastcode.tech/api/complaints/inbound"
+
+[observability]
+enabled = true
