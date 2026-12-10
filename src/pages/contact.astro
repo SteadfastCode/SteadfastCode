@@ -1,8 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import FormSent from '../components/FormSent.astro';
 import { business, carePlans, seoPlans, websiteTiers } from '../data/site';
 import { HEARD_FROM, HEARD_DETAIL_MAX } from '../../server/heard.js';
-const sent = Astro.url.searchParams.get('sent');
 // The `plan` query parameter preselects the dropdown when someone arrives from a price card.
 const options = [
   { value: 'website', label: 'A website' },
@@ -27,8 +27,10 @@ const options = [
 
   <section class="block">
     <div class="wrap">
-      {sent === '1' && <p class="notice ok" role="status">Got it, thanks. I'll read it today and get back to you, usually within a few hours.</p>}
-      {sent === '0' && <p class="notice" role="alert">The form could not send just now. Please email <a href={`mailto:${business.email}`}>{business.email}</a> instead; I'd rather not lose your message.</p>}
+      <FormSent heading="Got it, thanks." againLabel="Send another message" againHref="/contact">
+        <p>Your message is with me now. I'll read it today and get back to you, usually within a few hours.</p>
+        <Fragment slot="failed">The form couldn't send just now. Please email <a href={`mailto:${business.email}`}>{business.email}</a> instead. I'd rather not lose your message.</Fragment>
+      </FormSent>
 
       <form class="contact" method="post" action="/api/contact" data-contact data-email={business.email}>
         <div class="row">
@@ -88,15 +90,17 @@ const options = [
             button.textContent = 'Sending…';
             try {
               const sent = await fetch(form.action, { method: 'POST', body: new FormData(form), redirect: 'follow' });
-              // The function took it: show the thank-you the server would have redirected to.
+              // The function answers with a redirect to ?sent=1 or ?sent=0; fetch follows it, so the
+              // final address says which. Any other answer that got through counts as sent.
               if (sent.ok || sent.redirected) {
-                location.assign('/contact?sent=1');
+                const failed = sent.redirected && new URL(sent.url).searchParams.get('sent') === '0';
+                showResult(form, button, failed ? 'notsent' : 'sent');
                 return;
               }
               // It is there and it failed, so say so and ask for an email. A 404 or a 405 means the
               // opposite: no function on this host, which the mail app below covers.
               if (sent.status !== 404 && sent.status !== 405) {
-                location.assign('/contact?sent=0');
+                showResult(form, button, 'notsent');
                 return;
               }
             } catch (error) {
@@ -105,6 +109,27 @@ const options = [
             openMailApp(form, button);
           });
         }
+
+        // The form's answer, in its place (src/components/FormSent.astro). Sent: the form is hidden by
+        // CSS and the thank-you takes its spot. Not sent: the form stays, with the reason above it.
+        function showResult(form: HTMLFormElement, button: HTMLButtonElement, which: 'sent' | 'notsent') {
+          const block = document.getElementById(which)!;
+          document.getElementById(which === 'sent' ? 'notsent' : 'sent')!.classList.remove('show');
+          block.classList.add('show');
+          button.disabled = false;
+          button.textContent = 'Send it';
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          block.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+          block.focus({ preventScroll: true });
+          if (which === 'sent') form.reset();
+        }
+
+        // "Send another message": the empty form back, without reloading the page.
+        document.querySelector<HTMLAnchorElement>('#sent [data-again]')?.addEventListener('click', (event) => {
+          event.preventDefault();
+          document.getElementById('sent')!.classList.remove('show');
+          form?.querySelector<HTMLInputElement>('input[name=name]')?.focus();
+        });
 
         // The answer as the mail will show it: the chosen option's words, then whatever they typed.
         function heardFrom(form: HTMLFormElement, field: FormData) {

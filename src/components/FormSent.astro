@@ -1,0 +1,26 @@
+---
+// What a form turns into once it's sent (2026-12-10). Daniel sent a complaint and saw nothing
+// happen: the pages are static, so the old `?sent=1` notice, read from the address at build time,
+// was never in the page at all. This is: two blocks that stay hidden until they're needed.
+//
+// - With JavaScript, the page's script adds `show` to one of them after the fetch answers.
+// - Without it, the form posts, the function redirects to `?sent=1#sent` (or `#notsent`), and
+//   `:target` shows the block. Either way the form right after it is hidden by CSS
+//   (`.form-sent.show ~ form`, `.form-sent:target ~ form`), so these must sit just before the form.
+interface Props {
+  heading: string;
+  againLabel: string;
+  againHref: string;
+}
+const { heading, againLabel, againHref } = Astro.props;
+---
+<div id="sent" class="form-sent" tabindex="-1" role="status">
+  <div class="form-sent-mark" aria-hidden="true">✓</div>
+  <h2>{heading}</h2>
+  <slot />
+  <p class="form-sent-actions">
+    <a class="btn" href={againHref} data-again>{againLabel}</a>
+    <a href="/">Back to the home page</a>
+  </p>
+</div>
+<p id="notsent" class="notice form-notsent" tabindex="-1" role="alert"><slot name="failed" /></p>

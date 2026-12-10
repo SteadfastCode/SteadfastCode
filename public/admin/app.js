@@ -32,6 +32,20 @@
   }
 
   // ---- push ----
+  // A tapped notification opens its page and is marked read in the bell too, so it isn't left
+  // showing as new (Daniel, 2026-12-10). The box's push names the bell's row (data.nid); one without
+  // it is found by its title and address. Marking waits at most a second; the page opens either way.
+  async function openTapped(n) {
+    const url = n?.data?.url;
+    const tapped = { id: n?.data?.nid || null, title: n?.title || n?.data?.title || null, url: url || null };
+    if (tapped.id || tapped.title) {
+      const marking = fetch('/api/admin/notifications/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tapped }) }).catch(() => {});
+      await Promise.race([marking, new Promise((done) => setTimeout(done, 1000))]);
+      document.dispatchEvent(new CustomEvent('adminnotified'));
+    }
+    go(url);
+  }
+
   // Only a build with Firebase in it can register (app/build-on-box.sh marks the user agent): in one
   // without, PushNotifications.register() crashes the app instead of failing.
   async function registerPush() {
@@ -49,11 +63,11 @@
       // With the app open Android doesn't show the notification itself, so it shows here as a banner
       // (not a local notification: on Android 14 those ask for "Alarms & reminders").
       PushNotifications.addListener('pushNotificationReceived', (n) => {
-        banner(n.title || n.data?.title || 'Steadfast Code', n.body || n.data?.body || '', () => go(n.data?.url));
+        banner(n.title || n.data?.title || 'Steadfast Code', n.body || n.data?.body || '', () => openTapped(n));
         // The bell (public/admin/tools.js) has it too, so its count goes up now, not in a minute.
         document.dispatchEvent(new CustomEvent('adminnotified'));
       });
-      PushNotifications.addListener('pushNotificationActionPerformed', (a) => go(a.notification?.data?.url));
+      PushNotifications.addListener('pushNotificationActionPerformed', (a) => openTapped(a.notification));
     }
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive !== 'granted') perm = await PushNotifications.requestPermissions();
