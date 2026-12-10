@@ -48,7 +48,11 @@
       PushNotifications.addListener('registrationError', () => say('pushstatus', 'Couldn’t register for notifications.'));
       // With the app open Android doesn't show the notification itself, so it shows here as a banner
       // (not a local notification: on Android 14 those ask for "Alarms & reminders").
-      PushNotifications.addListener('pushNotificationReceived', (n) => banner(n.title || n.data?.title || 'Steadfast Code', n.body || n.data?.body || '', () => go(n.data?.url)));
+      PushNotifications.addListener('pushNotificationReceived', (n) => {
+        banner(n.title || n.data?.title || 'Steadfast Code', n.body || n.data?.body || '', () => go(n.data?.url));
+        // The bell (public/admin/tools.js) has it too, so its count goes up now, not in a minute.
+        document.dispatchEvent(new CustomEvent('adminnotified'));
+      });
       PushNotifications.addListener('pushNotificationActionPerformed', (a) => go(a.notification?.data?.url));
     }
     let perm = await PushNotifications.checkPermissions();
@@ -112,19 +116,23 @@
   window.__apk = { check: checkUpdate, install: installUpdate };
 
   // ---- the tab bar and the menu (2026-11-05), only in the app; in a browser the header stays as it
-  // is. The pages are a tab bar along the bottom, with simple line icons drawn here; ☰ in the header
-  // holds the app's own settings (build and updates, notifications) and sign out. ----
+  // is. The main pages are a tab bar along the bottom, with simple line icons drawn here. The top bar
+  // holds only ☰, the title and the bell (Daniel, 2026-12-10); ☰ opens Settings: every other admin
+  // page, the theme, the app's own settings (build and updates, notifications) and sign out. ----
+
+  // The tab bar is these five pages and only these five (Daniel, 2026-12-10). A new admin page goes
+  // in the header's nav like the rest, and in the app it lands in Settings → Pages on its own; it
+  // never joins this list. test/admin-nav.test.js holds it to these five.
+  const TAB_BAR = ['/admin', '/admin/leads', '/admin/inbox', '/admin/care', '/admin/usage'];
   const ICONS = {
     '/admin': 'M9 3.5h6a1 1 0 0 1 1 1V6H8V4.5a1 1 0 0 1 1-1zM8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16M8.5 11h7M8.5 14.5h7M8.5 18h4',
     '/admin/leads': 'M15.5 20v-1.2a3.8 3.8 0 0 0-3.8-3.8H7.3a3.8 3.8 0 0 0-3.8 3.8V20M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20.5 20v-1.2a3.8 3.8 0 0 0-2.8-3.66M15 4.65a3.5 3.5 0 0 1 0 6.7',
     '/admin/inbox': 'M20 15a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 12.5h5',
     '/admin/care': 'M12 3 19.5 6v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6zM8.8 12.2l2.3 2.3 4.2-4.6',
-    // A speech bubble with an exclamation mark.
-    '/admin/complaints': 'M20 15a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM12 7.5v4M12 14v.01',
     '/admin/usage': 'M4 20h16M7 16.5V12M12 16.5V7M17 16.5V9.5',
   };
   function buildTabs() {
-    const links = [...document.querySelectorAll('.admin-head nav a')];
+    const links = TAB_BAR.map((href) => document.querySelector(`.admin-head nav a[href="${href}"]`)).filter(Boolean);
     if (!links.length || document.getElementById('apptabs')) return;
     const bar = document.createElement('nav');
     bar.id = 'apptabs'; bar.className = 'apptabs'; bar.setAttribute('aria-label', 'Pages');
@@ -148,7 +156,7 @@
     if (!head || document.getElementById('appmenu')) return;
     const st = document.createElement('style');
     st.textContent = `html.in-app .admin-head nav{display:none}
-      .apptabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+      .apptabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(${TAB_BAR.length},1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
       .apptabs a{display:grid;justify-items:center;gap:2px;padding:4px 0;color:var(--muted);text-decoration:none;font-size:.72rem;font-weight:600}
       .apptabs a[aria-current="page"]{color:var(--accent)}
       .apptabs .ic{position:relative;line-height:0}
@@ -160,9 +168,11 @@
       html.in-app.typing body{padding-bottom:0}
       html.in-app.typing footer.bar{bottom:0}
       .menubtn{font:inherit;font-size:1.35rem;line-height:1;padding:6px 12px;border-radius:10px;background:none;border:1px solid var(--line);color:var(--ink)}
+      html.in-app .admin-head .in{justify-content:flex-start;flex-wrap:nowrap}
+      html.in-app .admin-head .mark{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .appmenu{position:fixed;inset:0;z-index:50;visibility:hidden}.appmenu.open{visibility:visible}
       .appmenu .shade{position:absolute;inset:0;background:rgb(0 0 0/.45);opacity:0;transition:opacity .2s}.appmenu.open .shade{opacity:1}
-      .appmenu .panel{position:absolute;top:0;right:0;bottom:0;width:min(330px,88vw);background:var(--card);border-left:1px solid var(--line);overflow-y:auto;transform:translateX(100%);transition:transform .2s;padding:0 0 24px}
+      .appmenu .panel{position:absolute;top:0;left:0;bottom:0;width:min(330px,88vw);background:var(--card);border-right:1px solid var(--line);overflow-y:auto;transform:translateX(-100%);transition:transform .2s;padding:0 0 24px}
       .appmenu.open .panel{transform:none}
       .appmenu .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
       .appmenu .top b{font-size:1.05rem}.appmenu .top button{font-size:1.3rem;line-height:1;padding:4px 10px}
@@ -170,16 +180,26 @@
       .appmenu .set{margin:0 16px 10px;padding:12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px}
       .appmenu .set p{margin:0;font-size:.92rem}.appmenu .set .row{display:flex;gap:8px;flex-wrap:wrap}
       .appmenu .set button{font-size:.88rem;padding:6px 12px}
+      .appmenu .pages{margin:0 16px 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+      .appmenu .pages a{display:block;padding:12px;color:var(--ink);text-decoration:none;font-weight:600;border-top:1px solid var(--line)}
+      .appmenu .pages a:first-child{border-top:0}
+      .appmenu .pages a[aria-current="page"]{color:var(--accent)}
       .appmenu .out{display:block;margin:16px;color:var(--muted)}`;
     document.head.appendChild(st);
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'menubtn'; btn.setAttribute('aria-label', 'Settings'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'appmenu');
     btn.textContent = '☰';
-    head.appendChild(btn);
+    // First in the top bar, then the title; the bell (tools.js) goes at the other end.
+    head.prepend(btn);
+    // Every admin page that isn't a tab, such as Complaints, in the order the header lists them.
+    const morePages = [...document.querySelectorAll('.admin-head nav a')].filter((a) => !TAB_BAR.includes(a.getAttribute('href')));
+    const pagesHtml = morePages.map((a) => `<a href="${a.getAttribute('href')}"${a.getAttribute('aria-current') ? ' aria-current="page"' : ''}>${a.textContent}</a>`).join('');
     const m = document.createElement('div');
     m.id = 'appmenu'; m.className = 'appmenu';
     m.innerHTML = `<div class="shade" data-close></div><div class="panel" role="dialog" aria-modal="true" aria-label="Menu">
       <div class="top"><b>Settings</b><button type="button" data-close aria-label="Close menu">×</button></div>
+      ${pagesHtml ? `<h3>Pages</h3><nav class="pages" aria-label="More pages">${pagesHtml}</nav>` : ''}
+      <h3>Display</h3><div class="set"><p>Light, dark, or whatever the phone is set to.</p><div class="row" id="m-theme"></div></div>
       <h3>App</h3><div class="set"><p id="m-apk">Checking for an update…</p><div class="row"><button type="button" id="m-apkgo" hidden></button><button type="button" id="m-apkcheck">Check for updates</button></div></div>
       <h3>Notifications</h3><div class="set"><p id="m-push">Checking…</p><div class="row"><button type="button" id="m-pushtest">Send a test</button></div></div>
       <a class="out" href="/cdn-cgi/access/logout">Sign out</a></div>`;

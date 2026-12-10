@@ -53,6 +53,15 @@ under `docs/research/` and `docs/hosting.md`.
   `docs/ip-checklist.md`, both written for the tech E&O application. Rules in `server/complaints.js`,
   routes `functions/api/admin/complaints/`, table `migrations/0030_complaints.sql`. Here, not in
   Plumb, which is the handyman business (Daniel).
+- **The admin's navigation** (2026-12-10): in the app (`public/admin/app.js`) the tab bar is five
+  pages, Intake, Leads, Inbox, Care plans and Usage, and only those five (`TAB_BAR`, held there by
+  `test/admin-nav.test.js`). A new admin page goes in every page's header nav as usual; in the app
+  it shows up in ☰ Settings → Pages on its own. The app's top bar is the menu, the title and the
+  bell, nothing else; the theme switch lives in Settings there (`public/admin/tools.js`).
+- **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):
+  every admin page's header lists the `notifications` queue (`server/notify.js`) with an unread
+  count; opening it marks them read. Complaint reminders (due today, then late) are queued when the
+  bell asks for the list, since Pages has no clock. Routes: `functions/api/admin/notifications/`.
 - **`functions/api/contact.js`** is the only public server code: a Cloudflare Pages Function that forwards the
   form to a lead intake if `CONTACT_FORWARD_URL` is set, else emails through Resend, else redirects
   with `?sent=0`. On GitHub Pages it does not run; the contact page's inline script sees the 404/405
