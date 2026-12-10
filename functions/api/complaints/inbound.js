@@ -25,10 +25,11 @@ export async function onRequestPost({ request, env }) {
   if (!sameSecret(auth, `Bearer ${env.COMPLAINTS_INBOUND_SECRET}`)) return json({ error: 'Not allowed.' }, 401);
   if (!env.INTAKE) return json({ error: 'The INTAKE database is not bound to this deployment.' }, 503);
   const mail = await request.json().catch(() => null);
-  // Proton's forwarding confirmation isn't a complaint: hand Daniel its link instead.
+  // Proton's forwarding confirmation isn't a complaint: hand Daniel its link instead. The link goes
+  // in the body too, because a notification's url is cut at 300 characters.
   const confirmLink = forwardingConfirmationLink(mail);
   if (confirmLink) {
-    await notifyDaniel(env, { kind: 'complaint', title: 'Confirm the complaints@ forward in Proton', body: 'Proton sent its forwarding confirmation to the complaints mailbox. Open this link to turn forwarding on.', url: confirmLink });
+    await notifyDaniel(env, { kind: 'complaint', title: 'Confirm the complaints@ forward in Proton', body: `Proton sent its forwarding confirmation to the complaints mailbox. Open this link to turn forwarding on: ${confirmLink}`, url: confirmLink.length <= 300 ? confirmLink : 'https://account.proton.me/mail/forwarding' });
     return json({ confirmation: true }, 202);
   }
   const cleaned = cleanMailComplaint(mail);
