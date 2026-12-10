@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
   // in the body too, because a notification's url is cut at 300 characters.
   const confirmLink = forwardingConfirmationLink(mail);
   if (confirmLink) {
-    await notifyDaniel(env, { kind: 'complaint', title: 'Confirm the complaints@ forward in Proton', body: `Proton sent its forwarding confirmation to the complaints mailbox. Open this link to turn forwarding on: ${confirmLink}`, url: confirmLink.length <= 300 ? confirmLink : 'https://account.proton.me/mail/forwarding' });
+    await notifyDaniel(env, { kind: 'complaint', title: 'Confirm the complaints@ forward in Proton', body: `Proton sent its forwarding confirmation to the complaints mailbox. Open this link to turn forwarding on: ${confirmLink}`, url: confirmLink.length <= 300 ? confirmLink : null });
     return json({ confirmation: true }, 202);
   }
   const cleaned = cleanMailComplaint(mail);
