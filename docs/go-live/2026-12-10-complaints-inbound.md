@@ -50,17 +50,53 @@ echo "$SECRET" | $W secret put COMPLAINTS_INBOUND_SECRET -c workers/complaints-m
 
 Check: `$W deployments list -c workers/complaints-mail/wrangler.toml` shows `steadfast-complaints-mail`.
 
-## 5. Email Routing on the subdomain (Cloudflare dashboard: Daniel)
+## 5. Email Routing on the subdomain (box session, by API)
 
-The apex's mail is Proton's, and Email Routing on the apex would replace Proton's MX records. So
-Email Routing goes on the subdomain `in.steadfastcode.tech` only:
+**Don't use the dashboard's "Onboard Domain".** It onboards the apex: it adds Cloudflare MX records at
+steadfastcode.tech and refuses (error 2008) while Proton's MX records are there. The dashboard adds a
+subdomain only from an onboarded apex's settings. The API can enable just the subdomain, which adds
+MX and SPF records at `in.steadfastcode.tech` and leaves the apex MX alone. The apex already has
+Proton's SPF record, so Cloudflare won't add a second one there. It does add a DKIM record at
+`cf2024-1._domainkey`, a separate selector that doesn't touch Proton's.
 
-1. Dashboard → steadfastcode.tech → Email → Email Routing. If it offers to enable on the zone, do
-   **not** accept changes to the apex MX records.
-2. Settings → Subdomains → Add `in`. Cloudflare adds MX and SPF records for `in.steadfastcode.tech`
-   only. Check that the apex MX records still point at Proton.
-3. Routing rules → Custom address `complaints@in.steadfastcode.tech` → Action "Send to a Worker" →
-   `steadfast-complaints-mail`.
+The token needs Zone Settings Write, Email Routing Rules Write and DNS Write on the zone. Without
+Zone Settings Write the calls answer code 10000. If the box token lacks them, Daniel adds them in
+the dashboard (My Profile → API Tokens) or makes a short-lived token for these calls. Run this after
+step 4, because the rule names the Worker.
+
+```bash
+set -a; . ~/.config/steadfast-ai/cloudflare.env; set +a
+API=https://api.cloudflare.com/client/v4
+AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+ZONE=$(curl -s -H "$AUTH" "$API/zones?name=steadfastcode.tech" | jq -r '.result[0].id')
+
+# Before: every DNS record, to compare afterwards.
+curl -s -H "$AUTH" "$API/zones/$ZONE/dns_records?per_page=500" | jq -S '[.result[] | {type, name, content}]' > ~/.cache/dns-before.json
+
+# What Cloudflare will add for the subdomain (a preview; changes nothing).
+curl -s -H "$AUTH" "$API/zones/$ZONE/email/routing/dns?subdomain=in.steadfastcode.tech" | jq
+
+# Enable Email Routing for the subdomain only.
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/zones/$ZONE/email/routing/dns" \
+  -d '{"name":"in.steadfastcode.tech"}' | jq '.success, .errors'
+
+# The one rule: complaints@in.steadfastcode.tech → the Worker.
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' "$API/zones/$ZONE/email/routing/rules" \
+  -d '{"name":"Complaints into the log","enabled":true,"matchers":[{"type":"literal","field":"to","value":"complaints@in.steadfastcode.tech"}],"actions":[{"type":"worker","value":["steadfast-complaints-mail"]}]}' | jq '.success, .errors'
+
+# After: what changed.
+curl -s -H "$AUTH" "$API/zones/$ZONE/dns_records?per_page=500" | jq -S '[.result[] | {type, name, content}]' > ~/.cache/dns-after.json
+diff ~/.cache/dns-before.json ~/.cache/dns-after.json
+```
+
+Check: the diff shows only additions. That's MX and TXT records on `in.steadfastcode.tech`, and maybe
+the `cf2024-1._domainkey` DKIM record. Nothing is removed, and the apex MX records still point at
+Proton. The zone's Email Routing status may read "misconfigured" (foreign MX at the apex). That's
+expected; the subdomain is what counts. If the diff shows a new apex SPF record anyway (only if
+there was none), delete it, because Proton's sending depends on the apex SPF being Proton's.
+
+Undo: `curl -s -X DELETE -H "$AUTH" "$API/zones/$ZONE/email/routing/dns"` removes what Email
+Routing added.
 
 ## 6. The address in Proton (Daniel)
 
