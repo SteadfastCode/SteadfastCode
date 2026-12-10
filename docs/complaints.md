@@ -1,0 +1,43 @@
+# Complaint process
+
+How Steadfast Code handles a complaint from a client, or from anyone else about a site I built.
+Written 2026-12-10 for the tech E&O insurance application, which asks whether there's a formal
+process. The log lives at **/admin/complaints** in the Steadfast Code admin (the web admin and the
+admin app), not in Plumb, which is the handyman business.
+
+## What counts as a complaint
+
+Anything where someone is unhappy with the work, the service, a bill, or something on a site I
+built, and says so: an email, a call, a client-portal message, something said in person, or an
+online review. A routine change request isn't a complaint; it goes in the project's request queue as
+usual. When in doubt, log it. A log with an extra entry costs nothing; a missing one is a gap.
+
+## The steps
+
+1. **Log it the same day.** On /admin/complaints: who it's from, how it came in, the day, the
+   project if there is one, and what it's about in their words as near as I can get. A complaint
+   that comes in as a client message also stays in that client's conversation.
+2. **Acknowledge it within 2 business days.** Tell them I have it, what happens next, and when
+   they'll hear from me. Set the status to *Acknowledged*; the log stamps the day. A complaint still
+   open after 2 business days shows *Late* on the log.
+3. **Look into it.** Check the site, the contract and the messages. If something I built doesn't
+   work the way I said it would, the contract already says I fix it free, so fix it.
+4. **Settle it and write down how.** Fix, refund, credit, or a clear written answer for why not.
+   Put what was done under *What was done* and set *Resolved*. Aim to settle within 10 business
+   days, and tell them if it'll take longer and why.
+5. **Escalate when it's more than a complaint.** If they mention a lawyer, a lawsuit, money for
+   damages, a demand letter, or a claim that the site infringes someone's rights, or a regulator
+   gets involved:
+   - Don't admit fault, promise payment or offer a settlement.
+   - Report it to the insurer (At-Bay) right away; claims-made coverage depends on reporting promptly.
+   - Keep everything: emails, messages, the site's code and its history.
+   - Set the status to *Escalated* and note who it went to and when.
+6. **Look back once a quarter.** Read the log for anything that keeps coming up, and change the
+   contract, the process or how sites are built so it stops.
+
+## Where the records are
+
+- The complaints log: `complaints` in the INTAKE database (`migrations/0030_complaints.sql`), shown
+  at /admin/complaints. Rules in `server/complaints.js`.
+- The client's conversation and change requests: the project on /admin.
+- The signed contract: the project's agreement, with its SHA-256.

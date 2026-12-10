@@ -72,8 +72,8 @@ export const standardSections: { id: string; heading: string }[] = [
 ];
 
 /**
- * The standard lines, in order within their section: the seed of migration 0017 (test/agreement.test.js
- * checks the two agree) and the fallback before it has run. Placeholders are filled by `fill()`.
+ * The standard lines, in order within their section: the seed of migrations 0017 and 0029
+ * (test/agreement.test.js checks they agree) and the fallback before they have run. Placeholders are filled by `fill()`.
  */
 export const standardLines: { id: string; section: string; text: string; locked?: boolean }[] = [
   { id: 's-who', section: 'who', locked: true, text: 'This contract is between {owner} ({company}), {city}, {state}, “I” or “me” below, and {client}, “you” and “your” below. It covers building your website in the {package} package. {date}.' },
@@ -92,6 +92,7 @@ export const standardLines: { id: string; section: string; text: string; locked?
   { id: 's-yours-2', section: 'your-part', text: 'If you don’t have a domain yet, I’ll help you buy one. Either way it’s registered in your name and paid with your card, so it’s yours.' },
   { id: 's-yours-3', section: 'your-part', text: '{domainNote}' },
   { id: 's-yours-4', section: 'your-part', text: 'You confirm you have the right to use the words, photos and logos you give me, and that what you tell me about your business is true.' },
+  { id: 's-yours-5', section: 'your-part', text: 'If someone claims that something you gave me for the site (words, photos, logos) infringes their rights, you’ll cover the cost of that claim, reasonable legal fees included, and I can take it down until it’s sorted out.' },
   { id: 's-own-1', section: 'ownership', text: 'Once it’s paid in full, the site is yours: its content, its design and its code. I hand the code over at launch, and you can host it anywhere.' },
   { id: 's-own-2', section: 'ownership', text: 'Tools and building blocks I use across projects stay mine, and you get a permanent, free license to use them as part of your site.' },
   { id: 's-own-3', section: 'ownership', text: 'Your site’s footer includes a small “Built by Steadfast Code” link. It’s yours to keep or remove; just ask.' },
@@ -99,6 +100,7 @@ export const standardLines: { id: string; section: string; text: string; locked?
   { id: 's-nop-2', section: 'no-promise', text: 'I build the site to follow search engines’ guidelines, but nobody can promise rankings, traffic or sales, and I don’t.' },
   { id: 's-nop-3', section: 'no-promise', text: 'No website can be certified as ADA compliant. I build and check to WCAG 2.1 AA, the standard websites are most commonly judged by for accessibility, and fix any accessibility problem you or a visitor reports.' },
   { id: 's-nop-4', section: 'no-promise', text: 'If something goes wrong, the most I’m responsible for is what you’ve paid me under this contract.' },
+  { id: 's-nop-5', section: 'no-promise', text: 'Neither of us is responsible to the other for indirect losses, like lost profits, lost sales or lost data, even if we knew they could happen.' },
   { id: 's-fine-1', section: 'fine-print', text: 'Either of us can end this in writing. If you do, the deposit section above applies; if I do before launch, I refund what you’ve paid.' },
   { id: 's-fine-2', section: 'fine-print', text: 'This contract is governed by Pennsylvania law. It’s the whole contract for this website; anything we add later is in writing (an email is fine).' },
   { id: 's-fine-3', section: 'fine-print', locked: true, text: 'By typing your name and ticking the box below, you agree to sign electronically, and that your electronic signature counts the same as one on paper. You’ll get a copy by email.' },

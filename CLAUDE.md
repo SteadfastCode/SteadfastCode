@@ -47,6 +47,12 @@ under `docs/research/` and `docs/hosting.md`.
   (bearer `LEADS_INBOUND_SECRET`) is where Front Desk, once hosted, will hand leads in.
   `server/leads-seed.js` is the research list the import page offers, facts only from
   `docs/research/` here and `docs/ideas/` in steadfast-ai.
+- **The complaints log, `/admin/complaints`** (2026-12-10): every complaint, however it came in, with
+  the day it came in, the day it was acknowledged (due within 2 business days) and how it was
+  settled; open past its due day shows Late. The process is `docs/complaints.md`, the IP checklist
+  `docs/ip-checklist.md`, both written for the tech E&O application. Rules in `server/complaints.js`,
+  routes `functions/api/admin/complaints/`, table `migrations/0030_complaints.sql`. Here, not in
+  Plumb, which is the handyman business (Daniel).
 - **`functions/api/contact.js`** is the only public server code: a Cloudflare Pages Function that forwards the
   form to a lead intake if `CONTACT_FORWARD_URL` is set, else emails through Resend, else redirects
   with `?sent=0`. On GitHub Pages it does not run; the contact page's inline script sees the 404/405

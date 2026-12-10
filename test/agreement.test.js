@@ -138,10 +138,17 @@ test('Daniel can switch sections and lines off, add library lines and sections, 
   assert.equal(termsKey({ ...store, contract: { off: ['ownership'] } }), termsKey({ ...store, contract: { off: ['ownership'] } }));
 });
 
-test('the standard lines come from the library once it has them, placeholders filled, in their order; the seed and migration 0017 agree', () => {
-  const sql = fs.readFileSync('migrations/0017_contract_standard_lines.sql', 'utf8');
-  for (const l of standardLines) assert.ok(sql.includes(`('${l.id}', '${l.section}', '${l.text.replace(/'/g, "''")}', '2026-11-17T00:00:00Z', 1, ${l.locked ? 1 : 0}, ${standardLines.indexOf(l)})`), `migration 0017 lacks ${l.id} as seeded`);
-  assert.equal((sql.match(/\('s-/g) || []).length, standardLines.length, 'no extra rows in the migration');
+test('the standard lines come from the library once it has them, placeholders filled, in their order; the seed and migrations 0017 and 0029 agree', () => {
+  // 0017 seeded the first lines; 0029 added two more and moved every line to its place in the seed.
+  const first = fs.readFileSync('migrations/0017_contract_standard_lines.sql', 'utf8');
+  const later = fs.readFileSync('migrations/0029_contract_indemnity_indirect.sql', 'utf8');
+  const row = (l) => new RegExp(`\\('${l.id}', '${l.section}', '${l.text.replace(/'/g, "''").replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}', '[\\dT:Z-]+', 1, ${l.locked ? 1 : 0}, \\d+\\)`);
+  for (const l of standardLines) {
+    assert.ok(row(l).test(first) || row(l).test(later), `no migration inserts ${l.id} as seeded`);
+    assert.ok(later.includes(`WHEN '${l.id}' THEN ${standardLines.indexOf(l)}\n`), `migration 0029 doesn't put ${l.id} at ${standardLines.indexOf(l)}`);
+  }
+  const inserted = (first.match(/^\s*\('s-/gm) || []).length + (later.match(/^\s*\('s-/gm) || []).length;
+  assert.equal(inserted, standardLines.length, 'no extra rows in the migrations');
   // A library with the standard rows reworded: the catalog follows the library, not the seed.
   const library = { sections: standardSections.map((s, i) => ({ ...s, builtin: 1, position: i })), lines: standardLines.map((s, i) => ({ id: s.id, section_id: s.section, text: s.id === 's-halves' ? 'Half ({half}) now, the rest ({rest}) at launch.' : s.text, standard: 1, locked: s.locked ? 1 : 0, position: i })) };
   const a = agreementFor({ ...base, tier: 'business' }, library);
