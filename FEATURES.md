@@ -16,7 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [ ] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)**
+- [ ] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)** [priority]
   Merge origin/claude/project-thread-cisivz into the worktree with --no-ff (PR
   https://github.com/SteadfastCode/SteadfastCode/pull/12). Follow the branch's checklist
   docs/go-live/2026-12-10-admin-nav-bell.md: BEFORE the merge, run
