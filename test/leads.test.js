@@ -381,3 +381,14 @@ test('the leads page is built, noindex, self-contained, and carries the same sta
   const sitemaps = fs.readdirSync(dist).filter((f) => f.startsWith('sitemap') && f.endsWith('.xml'));
   for (const f of sitemaps) assert.doesNotMatch(fs.readFileSync(path.join(dist, f), 'utf8'), /\/admin/);
 });
+
+test('heardFromText keeps a known choice and what they typed, and nothing else', async () => {
+  const { heardFromText } = await import('../server/heard.js');
+  assert.equal(heardFromText('search', ''), 'Google or another search');
+  assert.equal(heardFromText('other', 'the  radio'), 'Something else: the radio');
+  assert.equal(heardFromText('bogus', ''), '');
+  assert.equal(heardFromText('', 'a flyer'), 'a flyer');
+  assert.equal(heardFromText(null, null), '');
+  assert.equal(leadFromRow({ id: 'h', received_at: 't', heard_from: 'Social media' }).heardFrom, 'Social media');
+  assert.equal(leadFromRow({ id: 'h', received_at: 't' }).heardFrom, '');
+});

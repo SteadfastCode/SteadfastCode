@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { business, carePlans, seoPlans, websiteTiers } from '../data/site';
+import { HEARD_FROM, HEARD_DETAIL_MAX } from '../../server/heard.js';
 const sent = Astro.url.searchParams.get('sent');
 // The `plan` query parameter preselects the dropdown when someone arrives from a price card.
 const options = [
@@ -45,6 +46,15 @@ const options = [
             </select>
           </label>
           <label>Current website <span class="opt">(if you have one)</span> <input name="site" type="url" inputmode="url" placeholder="https://" /></label>
+        </div>
+        <div class="row">
+          <label>How did you hear about me? <span class="opt">(optional)</span>
+            <select name="heard">
+              <option value="">Pick one</option>
+              {HEARD_FROM.map((o) => <option value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
+          <label>Who or where? <span class="opt">(optional)</span> <input name="heardDetail" maxlength={HEARD_DETAIL_MAX} placeholder="A name, a site, a group…" /></label>
         </div>
         <label>Tell me about it <textarea name="message" required placeholder="What you do, who you want to reach, what you have already (logo, photos, words), and anything you're worried about. Rough timing helps too."></textarea></label>
         <!-- Honeypot: bots fill every field; people never see this one. -->
@@ -96,6 +106,15 @@ const options = [
           });
         }
 
+        // The answer as the mail will show it: the chosen option's words, then whatever they typed.
+        function heardFrom(form: HTMLFormElement, field: FormData) {
+          const select = form.querySelector<HTMLSelectElement>('select[name=heard]');
+          const chosen = select && select.value ? select.selectedOptions[0].textContent : '';
+          const detail = String(field.get('heardDetail') ?? '').trim();
+          const parts = [chosen, detail].filter(Boolean);
+          return parts.join(': ') || '-';
+        }
+
         // Last rung of the ladder: hand the message to the visitor's own mail app, filled in, so a
         // lead is never swallowed by a form that could not reach anybody.
         function openMailApp(form: HTMLFormElement, button: HTMLButtonElement) {
@@ -109,6 +128,7 @@ const options = [
             `Business: ${orDash('business')}`,
             `After: ${value('plan')}`,
             `Site: ${orDash('site')}`,
+            `Heard about me: ${heardFrom(form, field)}`,
             '',
             value('message'),
           ].join('\n');

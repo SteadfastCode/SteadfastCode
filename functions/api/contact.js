@@ -18,6 +18,7 @@
 // opens the visitor's mail app with the message filled in instead.
 
 import { notifyDaniel } from '../../server/notify.js';
+import { heardFromText } from '../../server/heard.js';
 
 const FIELDS = ['name', 'email', 'phone', 'business', 'plan', 'site', 'message'];
 const MAX = { name: 120, email: 200, phone: 40, business: 160, plan: 40, site: 300, message: 5000 };
@@ -33,6 +34,8 @@ export async function onRequestPost({ request, env }) {
   if (!data.name || !data.email || !data.message) return redirect(request, 0);
   // Resend refuses a reply-to that isn't an address, and that would fail a message that was fine.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return redirect(request, 0);
+  // "How did you hear about me?" is optional; '' when they skipped it.
+  data.heardFrom = heardFromText(form.get('heard'), form.get('heardDetail'));
 
   const submission = {
     source: 'web',
@@ -42,12 +45,22 @@ export async function onRequestPost({ request, env }) {
   };
 
   if (env.INTAKE) {
+    const id = crypto.randomUUID();
+    const values = [id, submission.receivedAt, data.name, data.email, data.phone || null, data.business || null, data.plan || null, data.site || null, data.message, submission.sourceDetail];
     try {
       await env.INTAKE.prepare(
-        'INSERT INTO leads (id, received_at, name, email, phone, business, plan, site, message, source_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ).bind(crypto.randomUUID(), submission.receivedAt, data.name, data.email, data.phone || null, data.business || null, data.plan || null, data.site || null, data.message, submission.sourceDetail).run();
+        'INSERT INTO leads (id, received_at, name, email, phone, business, plan, site, message, source_detail, heard_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(...values, data.heardFrom || null).run();
     } catch {
-      // the email below is the delivery; the table is a convenience
+      // Until migrations/0033_heard_from.sql has run, the column is not there: save the lead
+      // without it rather than lose the row (the email below still says how they heard).
+      try {
+        await env.INTAKE.prepare(
+          'INSERT INTO leads (id, received_at, name, email, phone, business, plan, site, message, source_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ).bind(...values).run();
+      } catch {
+        // the email below is the delivery; the table is a convenience
+      }
     }
     // To Daniel's phone (2026-11-04); the email below is still the delivery.
     await notifyDaniel(env, { kind: 'lead', title: `New lead: ${data.name}`, body: `${data.business ? data.business + ' · ' : ''}${data.plan ? data.plan + ' · ' : ''}${data.message}`, url: 'https://steadfastcode.tech/admin/leads' });
@@ -73,7 +86,7 @@ export async function onRequestPost({ request, env }) {
           subject: `Website: ${data.plan || 'inquiry'} — ${data.name}${data.business ? ` (${data.business})` : ''}`,
           text: [
             `Name: ${data.name}`, `Email: ${data.email}`, `Phone: ${data.phone || '-'}`, `Business: ${data.business || '-'}`,
-            `After: ${data.plan || '-'}`, `Current site: ${data.site || '-'}`, '', data.message,
+            `After: ${data.plan || '-'}`, `Current site: ${data.site || '-'}`, `Heard about me: ${data.heardFrom || '-'}`, '', data.message,
           ].join('\n'),
         }),
       });
