@@ -5,8 +5,8 @@
 // log. The process behind it is docs/complaints.md. Like the contact form, it never drops a
 // complaint: if the function isn't there, the script opens the visitor's mail app instead.
 import Base from '../layouts/Base.astro';
+import FormSent from '../components/FormSent.astro';
 import { business } from '../data/site';
-const sent = Astro.url.searchParams.get('sent');
 ---
 <Base title="Something wrong? — Steadfast Code" description={`Unhappy with a site, a bill or anything else I did? Tell me here or email ${business.complaintsEmail}. I read every complaint myself and answer within two business days.`} crumb="Something wrong?">
   <section class="hero">
@@ -21,8 +21,11 @@ const sent = Astro.url.searchParams.get('sent');
 
   <section class="block">
     <div class="wrap">
-      {sent === '1' && <p class="notice ok" role="status">Got it, and thank you for telling me. You'll get an email saying so, and I'll get back to you within two business days.</p>}
-      {sent === '0' && <p class="notice" role="alert">The form could not send just now. Please email <a href={`mailto:${business.complaintsEmail}`}>{business.complaintsEmail}</a> instead; I'd rather not miss this.</p>}
+      <FormSent heading="Got it. Your complaint is in." againLabel="Send another" againHref="/complaints">
+        <p>Thank you for telling me. It's in my complaints log now, and I read every one myself.</p>
+        <p>A copy is on its way to your email. I'll get back to you within two business days, usually sooner.</p>
+        <Fragment slot="failed">The form couldn't send just now. Please email <a href={`mailto:${business.complaintsEmail}`}>{business.complaintsEmail}</a> instead. I'd rather not miss this.</Fragment>
+      </FormSent>
 
       <form class="contact" method="post" action="/api/complaints" data-complaint data-email={business.complaintsEmail}>
         <div class="row">
@@ -57,14 +60,16 @@ const sent = Astro.url.searchParams.get('sent');
             button.textContent = 'Sending…';
             try {
               const sent = await fetch(form.action, { method: 'POST', body: new FormData(form), redirect: 'follow' });
-              // The function took it: show the thank-you the server would have redirected to.
+              // The function answers with a redirect to ?sent=1 or ?sent=0; fetch follows it, so the
+              // final address says which. Any other answer that got through counts as sent.
               if (sent.ok || sent.redirected) {
-                location.assign(sent.redirected ? sent.url : '/complaints?sent=1');
+                const failed = sent.redirected && new URL(sent.url).searchParams.get('sent') === '0';
+                showResult(form, button, failed ? 'notsent' : 'sent');
                 return;
               }
               // It's there and it failed, so say so. A 404 or a 405 means no function on this host.
               if (sent.status !== 404 && sent.status !== 405) {
-                location.assign('/complaints?sent=0');
+                showResult(form, button, 'notsent');
                 return;
               }
             } catch (error) {
@@ -73,6 +78,27 @@ const sent = Astro.url.searchParams.get('sent');
             openMailApp(form, button);
           });
         }
+
+        // The form's answer, in its place (src/components/FormSent.astro). Sent: the form is hidden by
+        // CSS and the message takes its spot. Not sent: the form stays, with the reason above it.
+        function showResult(form: HTMLFormElement, button: HTMLButtonElement, which: 'sent' | 'notsent') {
+          const block = document.getElementById(which)!;
+          document.getElementById(which === 'sent' ? 'notsent' : 'sent')!.classList.remove('show');
+          block.classList.add('show');
+          button.disabled = false;
+          button.textContent = 'Send it';
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          block.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+          block.focus({ preventScroll: true });
+          if (which === 'sent') form.reset();
+        }
+
+        // "Send another": the empty form back, ready to type in, without reloading the page.
+        document.querySelector<HTMLAnchorElement>('#sent [data-again]')?.addEventListener('click', (event) => {
+          event.preventDefault();
+          document.getElementById('sent')!.classList.remove('show');
+          form?.querySelector<HTMLInputElement>('input[name=name]')?.focus();
+        });
 
         // Last rung: the visitor's own mail app, with the complaint filled in.
         function openMailApp(form: HTMLFormElement, button: HTMLButtonElement) {

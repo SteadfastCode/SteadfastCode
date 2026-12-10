@@ -101,5 +101,7 @@ export async function onRequestPost({ request, env }) {
 function redirect(request, sent) {
   const url = new URL('/contact', request.url);
   url.searchParams.set('sent', String(sent));
+  // The fragment shows the page's answer without JavaScript (src/components/FormSent.astro).
+  url.hash = sent ? 'sent' : 'notsent';
   return Response.redirect(url.toString(), 303);
 }

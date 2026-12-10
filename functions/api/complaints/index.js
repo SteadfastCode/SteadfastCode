@@ -1,7 +1,7 @@
 // POST /api/complaints (2026-12-10): the public complaint form at /complaints. The complaint goes
 // straight into the complaints log (server/complaints.js), Daniel gets a notification, and the
 // person gets a receipt by email, which is the acknowledgment the process promises
-// (docs/complaints.md). Then it redirects back with ?sent=1.
+// (docs/complaints.md). Then it redirects back with ?sent=1#sent.
 //
 // Like the contact form, this must never silently drop a complaint. If the log can't take it, the
 // complaint is emailed to Daniel instead; if that fails too, the page gets ?sent=0 and asks the
@@ -71,6 +71,8 @@ async function sendEmail(env, { to, replyTo, subject, text }) {
   }
 }
 
+// The fragment shows the page's answer without JavaScript (src/components/FormSent.astro).
 function redirect(request, ok) {
-  return Response.redirect(new URL(`/complaints?sent=${ok}`, request.url).toString(), 303);
+  const answer = ok ? 'sent' : 'notsent';
+  return Response.redirect(new URL(`/complaints?sent=${ok}#${answer}`, request.url).toString(), 303);
 }

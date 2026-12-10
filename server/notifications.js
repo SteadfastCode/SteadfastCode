@@ -108,3 +108,29 @@ export async function markRead(env, upTo, now = new Date()) {
     .bind(now.toISOString(), id).run();
   return { ok: true };
 }
+
+/**
+ * Mark read the notification Daniel just tapped on his phone (2026-12-10). Tapping it opened its
+ * page, but the bell still showed it as new, so he had to clear it twice. The box's push carries
+ * the row's id (`nid`, steadfast-ai scripts/push.mjs), which names it exactly. A push sent before
+ * that change, or with the app open, may have only the title and the address; then every unread
+ * one with that title and address is marked, which is the one tapped and any exact repeat of it.
+ */
+export async function markTapped(env, { id, title, url }, now = new Date()) {
+  const at = now.toISOString();
+  const rowId = Number(id);
+  if (Number.isInteger(rowId) && rowId > 0) {
+    const done = await env.INTAKE.prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL AND id = ?').bind(at, rowId).run();
+    return { ok: true, marked: done.meta?.changes ?? 0 };
+  }
+  const cleanTitle = String(title ?? '').slice(0, 120);
+  if (!cleanTitle) return { error: 'Say which notification was tapped.' };
+  const cleanUrl = url ? String(url).slice(0, 300) : null;
+  // A row with no address is pushed with the inbox's, so the inbox's matches those too.
+  const done = await env.INTAKE.prepare('UPDATE notifications SET read_at = ? WHERE read_at IS NULL AND title = ? AND (url IS ? OR (url IS NULL AND ? = ?))')
+    .bind(at, cleanTitle, cleanUrl, cleanUrl, INBOX_URL).run();
+  return { ok: true, marked: done.meta?.changes ?? 0 };
+}
+
+/** Where a push with no address of its own opens (steadfast-ai scripts/push.mjs). */
+export const INBOX_URL = 'https://steadfastcode.tech/admin/inbox';
