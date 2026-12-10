@@ -34,6 +34,9 @@ const config = {
   .complaint .top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
   .complaint .sub { color: var(--muted); font-size: .85rem; }
   .complaint p { margin: 6px 0; white-space: pre-wrap; }
+  /* A long word or address wraps instead of running off a phone screen. */
+  .complaint p, .complaint .sub { overflow-wrap: anywhere; }
+  .complaint .said { max-width: 70ch; }
   .complaint details { margin-top: 6px; }
   .complaint .edit { display: grid; gap: 8px; margin-top: 8px; }
   .badge.st-open { color: var(--warn); border-color: var(--warn); }
@@ -54,6 +57,9 @@ const config = {
   // a form to log a complaint, then the log. Every change sends the whole log back, and the view
   // paints it again, then wires the controls it just painted. The channels and statuses come from
   // server/complaints.js through the JSON tag above, so nothing here keeps a second copy.
+
+  // A complaint's words with its links clickable and short, so a long address can't run off the screen.
+  import { textToHtml } from '../../../server/mail-tidy.js';
 
   type Config = {
     channels: [string, string][];
@@ -185,7 +191,7 @@ const config = {
         <div class="top"><b>${escapeHtml(c.who)}</b><span class="badge st-${escapeHtml(c.status)}">${escapeHtml(statusLabel[c.status] || c.status)}</span>${late}</div>
         <div class="sub">${escapeHtml(channelLabel[c.channel] || c.channel)} · came in ${day(c.receivedOn)}${acknowledged}${settled}${project}</div>
         ${contactLine}
-        <p>${escapeHtml(c.summary)}</p>
+        <p class="said">${textToHtml(c.summary)}</p>
         ${resolution}
         <details><summary>Update</summary>
           <div class="edit">

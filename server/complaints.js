@@ -13,6 +13,8 @@
 // through workers/complaints-mail). A form complaint gets a receipt by email, which stamps
 // acknowledged_on, and stays 'open' until Daniel has looked at it.
 
+import { tidyMailText } from './mail-tidy.js';
+
 export const CHANNELS = ['form', 'email', 'phone', 'message', 'in-person', 'review', 'other'];
 export const CHANNEL_LABEL = {
   form: 'Website form',
@@ -217,7 +219,7 @@ export function cleanMailComplaint(body, now = new Date()) {
   const email = oneLine(body?.email).slice(0, MAX_EMAIL);
   const name = oneLine(body?.name).slice(0, MAX_WHO);
   const subject = oneLine(body?.subject).slice(0, 200);
-  const message = text(body?.text);
+  const message = text(tidyMailText(body?.text));
   if (!looksLikeEmail(email)) return { error: 'The sender’s address is missing.' };
   const parts = [subject, message].filter(Boolean);
   if (!parts.length) return { error: 'The message is empty.' };
@@ -279,7 +281,8 @@ export async function markReceiptSent(env, id, now = new Date()) {
  */
 export function forwardingConfirmationLink(mail) {
   const sender = String(mail?.email ?? '').toLowerCase();
-  const fromProton = /@(proton\.me|protonmail\.com|pm\.me|protonmail\.ch)$/.test(sender);
+  // Proton sends from subdomains too (no-reply@mail.proton.me sent the real one), so any of them.
+  const fromProton = /@([a-z0-9-]+\.)*(proton\.me|protonmail\.com|pm\.me|protonmail\.ch)$/.test(sender);
   if (!fromProton) return null;
   const words = `${mail?.subject ?? ''}\n${mail?.text ?? ''}`;
   if (!/forward/i.test(words)) return null;
