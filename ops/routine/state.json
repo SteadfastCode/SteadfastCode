@@ -2,9 +2,9 @@
   "version": 1,
   "items": {
     "SCS-006": {
-      "order": 1,
+      "order": null,
       "title": "Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)",
-      "status": "pending",
+      "status": "done",
       "attempts": 0,
       "cluster": null,
       "branch": null,

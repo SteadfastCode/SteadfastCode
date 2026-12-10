@@ -42,3 +42,4 @@
 {"event":"note","text":"bridge queue.prioritize put [priority] on SCS-008","source":"bridge","command":"queue.prioritize","item":"SCS-008","atUtc":"2026-12-10T04:52:57.395Z"}
 {"event":"note","text":"SCS-007 done by hand in a box session at Daniel's ask (shipped directly, not by the routine)","source":"box","item":"SCS-007","mergeSha":"b720277868db4c31226f8185b010061a66581818","atUtc":"2026-12-10T05:07:05.729Z"}
 {"event":"note","text":"SCS-008 done by hand in a box session at Daniel's ask (shipped directly, not by the routine)","source":"box","item":"SCS-008","mergeSha":"b720277868db4c31226f8185b010061a66581818","atUtc":"2026-12-10T05:07:05.729Z"}
+{"event":"note","text":"SCS-006 done by hand in a box session at Daniel's ask (shipped directly, not by the routine)","source":"box","item":"SCS-006","mergeSha":"e81e3009124c35bb9f4e2117b495802bc83d6ecd","atUtc":"2026-12-10T05:47:32.407Z"}

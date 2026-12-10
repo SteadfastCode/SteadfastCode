@@ -16,7 +16,13 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [ ] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)** [priority]
+## Proposed
+
+## Blocked Items
+
+## Completed Items
+
+- [x] **(SCS-006) Merge cloud branch claude/project-thread-cisivz: admin app five-tab bar, Settings menu, notifications bell (PR 12)** [priority] (box session 2026-12-10, e81e300)
   Merge origin/claude/project-thread-cisivz into the worktree with --no-ff (PR
   https://github.com/SteadfastCode/SteadfastCode/pull/12). Follow the branch's checklist
   docs/go-live/2026-12-10-admin-nav-bell.md: BEFORE the merge, run
@@ -24,13 +30,6 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   FROM notifications WHERE read_at IS NULL answers 0 and PRAGMA table_info(complaints) lists
   reminded. Then yarn gate, PR and merge as usual, then check GET /api/admin/notifications answers
   200. Delete the checklist on main last.
-
-## Proposed
-
-## Blocked Items
-
-## Completed Items
-
 - [x] **(SCS-008) Email Routing for in.steadfastcode.tech: complaints@in to the steadfast-complaints-mail Worker (after SCS-007)** [priority] (box session 2026-12-10, b720277)
   Daniel asked for complaints@steadfastcode.tech to file into the complaints log, and on 2026-12-10
   added Zone Settings: Edit and Email Routing Rules: Edit to the box's Cloudflare token for this
