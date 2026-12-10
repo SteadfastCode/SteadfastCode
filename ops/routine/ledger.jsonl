@@ -37,3 +37,4 @@
 {"event":"note","text":"bridge queue.add filed SCS-007 under Proposed","source":"bridge","command":"queue.add","item":"SCS-007","atUtc":"2026-12-10T04:41:42.337Z"}
 {"event":"note","text":"bridge queue.promote moved SCS-007 from Proposed to Workqueue Items","source":"bridge","command":"queue.promote","item":"SCS-007","atUtc":"2026-12-10T04:41:51.515Z"}
 {"event":"note","text":"bridge queue.prioritize put [priority] on SCS-007","source":"bridge","command":"queue.prioritize","item":"SCS-007","atUtc":"2026-12-10T04:41:57.659Z"}
+{"event":"note","text":"bridge queue.add filed SCS-008 under Proposed","source":"bridge","command":"queue.add","item":"SCS-008","atUtc":"2026-12-10T04:52:40.203Z"}

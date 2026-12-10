@@ -41,6 +41,21 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-008) Email Routing for in.steadfastcode.tech: complaints@in to the steadfast-complaints-mail Worker (after SCS-007)** [proposed]
+  Daniel asked for complaints@steadfastcode.tech to file into the complaints log, and on 2026-12-10
+  added Zone Settings: Edit and Email Routing Rules: Edit to the box's Cloudflare token for this
+  step. Do this only after SCS-007 is merged and the Worker steadfast-complaints-mail is deployed
+  with COMPLAINTS_INBOUND_SECRET (checklist steps 3 and 4; do them here if SCS-007 left them).
+  Follow step 5 of docs/go-live/2026-12-10-complaints-inbound.md exactly: snapshot DNS, preview,
+  POST /zones/{zone}/email/routing/dns with {"name":"in.steadfastcode.tech"} (the subdomain only;
+  never onboard or enable the apex, whose MX records are Proton's), POST the one literal rule
+  complaints@in.steadfastcode.tech to the worker, snapshot again and diff. Check: only additions
+  under in.steadfastcode.tech (and possibly cf2024-1._domainkey); the apex MX records still point at
+  Proton; if a new apex SPF record appeared, delete it. If any call fails on permissions, stop and
+  report the error rather than retrying another way.
+  After: report the diff. Daniel will set up the Proton address and forward and send a test himself.
+  Leave the checklist on main until he confirms.
+
 ## Blocked Items
 
 ## Completed Items
