@@ -1,0 +1,216 @@
+---
+// /admin/complaints (2026-12-10): the complaints log, for the process in docs/complaints.md. Every
+// complaint, whatever way it came in, with the day it came in, the day the acknowledgment is due
+// (two business days), and how it was settled. Open ones first; one still open past its due day
+// says Late. Daniel asked for it here, in the Steadfast Code admin, not in Plumb, which is the
+// handyman business. Behind the same Cloudflare Access app as /admin.
+import ThemeBoot from '../../components/ThemeBoot.astro';
+import { CHANNELS, CHANNEL_LABEL, STATUSES, STATUS_LABEL, ACK_BUSINESS_DAYS } from '../../../server/complaints.js';
+
+const v = Date.now().toString(36);
+const config = {
+  channels: CHANNELS.map((id) => [id, CHANNEL_LABEL[id]]),
+  statuses: STATUSES.map((id) => [id, STATUS_LABEL[id]]),
+  ackDays: ACK_BUSINESS_DAYS,
+};
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Complaints — Steadfast Code admin</title>
+<link rel="stylesheet" href={`/intake/form.css?v=${v}`}>
+<ThemeBoot />
+<style is:global>
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; }
+  .grid2 label, .full label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 4px; }
+  .grid2 input, .grid2 select, .full textarea, .complaint textarea, .complaint select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); box-sizing: border-box; }
+  .full { margin-top: 10px; }
+  .full textarea, .complaint textarea { min-height: 5rem; resize: vertical; }
+  .complaint { border-top: 1px solid var(--line); padding: 12px 0; }
+  .complaint:first-child { border-top: 0; }
+  .complaint .top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+  .complaint .sub { color: var(--muted); font-size: .85rem; }
+  .complaint p { margin: 6px 0; white-space: pre-wrap; }
+  .complaint details { margin-top: 6px; }
+  .complaint .edit { display: grid; gap: 8px; margin-top: 8px; }
+  .badge.st-open { color: var(--warn); border-color: var(--warn); }
+  .badge.st-acknowledged { color: var(--accent); border-color: var(--accent); }
+  .badge.st-resolved { color: var(--ok); border-color: var(--ok); }
+  .badge.st-escalated, .badge.late { color: var(--bad); border-color: var(--bad); }
+</style>
+<script src={`/admin/app.js?v=${v}`} defer></script>
+<script src={`/admin/tools.js?v=${v}`} defer></script>
+</head>
+<body>
+<header class="admin-head stick"><div class="in"><span class="mark">Steadfast Code <span class="muted">admin</span></span><nav aria-label="Admin"><a href="/admin">Intake</a><a href="/admin/leads">Leads</a><a href="/admin/inbox">Inbox</a><a href="/admin/care">Care plans</a><a href="/admin/complaints" aria-current="page">Complaints</a><a href="/admin/usage">Usage</a></nav></div></header>
+<main id="app"><p class="muted">Loading…</p></main>
+<script type="application/json" id="complaints-config" set:html={JSON.stringify(config)}></script>
+<script>
+  // /admin/complaints, written to be read; Astro bundles and minifies it for the build. One view:
+  // a form to log a complaint, then the log. Every change sends the whole log back, and the view
+  // paints it again, then wires the controls it just painted. The channels and statuses come from
+  // server/complaints.js through the JSON tag above, so nothing here keeps a second copy.
+
+  type Config = {
+    channels: [string, string][];
+    statuses: [string, string][];
+    ackDays: number;
+  };
+
+  /** One complaint, as server/complaints.js complaintFromRow() shapes it. */
+  type Complaint = {
+    id: number;
+    projectId: string | null;
+    business: string | null;
+    who: string;
+    channel: string;
+    summary: string;
+    receivedOn: string;
+    ackDue: string;
+    status: string;
+    acknowledgedOn: string | null;
+    resolvedOn: string | null;
+    resolution: string | null;
+    late: boolean;
+  };
+
+  /** /api/admin/complaints: the log, the projects a complaint can be tied to, and today. */
+  type Log = { complaints: Complaint[]; projects: { id: string; name: string }[]; today: string };
+
+  const config: Config = JSON.parse(document.getElementById('complaints-config')!.textContent!);
+  const app = document.getElementById('app')!;
+  const channelLabel = Object.fromEntries(config.channels);
+  const statusLabel = Object.fromEntries(config.statuses);
+
+  const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+  /** Everything written into the page goes through here: a complaint is someone's own words, not markup. */
+  function escapeHtml(value: unknown): string {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
+  }
+
+  // A stored day is a day, not a moment: read at noon UTC so no time zone can shift it.
+  function day(stored: string | null | undefined): string {
+    if (!stored) return '—';
+    const noon = new Date(stored.slice(0, 10) + 'T12:00:00Z');
+    return noon.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  /** One call to the admin API. Throws with the server's own message, which the view shows. */
+  async function callApi(path: string, init: RequestInit = {}): Promise<Log> {
+    const response = await fetch('/api/admin' + path, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...(init.headers || {}) },
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `Error ${response.status}`);
+    return body;
+  }
+
+  function reasonFor(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  function optionsHtml(options: [string, string][], chosen: string): string {
+    return options.map(([value, label]) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
+  }
+
+  async function load() {
+    try {
+      paint(await callApi('/complaints'));
+    } catch (error) {
+      app.innerHTML = `<h1>Complaints</h1><p class="error">${escapeHtml(reasonFor(error))}</p>`;
+    }
+  }
+
+  function paint(log: Log) {
+    const open = log.complaints.filter((c) => c.status === 'open' || c.status === 'acknowledged').length;
+    const late = log.complaints.filter((c) => c.late).length;
+    const lateNote = late ? ` <span class="badge late">${late} late</span>` : '';
+    const list = log.complaints.length
+      ? log.complaints.map(complaintHtml).join('')
+      : '<p class="muted">No complaints logged.</p>';
+    app.innerHTML = `
+      <h1>Complaints</h1>
+      <p class="muted">Every complaint goes here, however it came in. Acknowledge it within ${config.ackDays} business days; the steps are in the complaint process (docs/complaints.md in the site repo).</p>
+      ${newFormHtml(log)}
+      <section class="card"><h2>The log <span class="muted">· ${open} open</span>${lateNote}</h2>${list}</section>`;
+    wire();
+  }
+
+  /** The form that logs a new complaint. */
+  function newFormHtml(log: Log): string {
+    const projects = log.projects.map((p) => [p.id, p.name] as [string, string]);
+    return `
+      <section class="card"><h2>Log a complaint</h2>
+        <form id="newcomplaint">
+          <div class="grid2">
+            <div><label for="who">From</label><input id="who" name="who" required maxlength="120" placeholder="Their name, and business if any"></div>
+            <div><label for="channel">How it came in</label><select id="channel" name="channel">${optionsHtml(config.channels, 'email')}</select></div>
+            <div><label for="receivedOn">Day it came in</label><input id="receivedOn" name="receivedOn" type="date" value="${escapeHtml(log.today)}" max="${escapeHtml(log.today)}"></div>
+            <div><label for="projectId">Project</label><select id="projectId" name="projectId"><option value="">None</option>${optionsHtml(projects, '')}</select></div>
+          </div>
+          <div class="full"><label for="summary">What it’s about</label><textarea id="summary" name="summary" required maxlength="2000"></textarea></div>
+          <p><button type="submit">Log it</button> <span class="muted" id="newnote" role="status"></span></p>
+        </form>
+      </section>`;
+  }
+
+  /** One complaint: who, when, the status, and a box to move it along. */
+  function complaintHtml(c: Complaint): string {
+    const late = c.late ? ' <span class="badge late">Late</span>' : '';
+    const project = c.business ? ` · ${escapeHtml(c.business)}` : '';
+    const acknowledged = c.acknowledgedOn ? ` · acknowledged ${day(c.acknowledgedOn)}` : ` · acknowledge by ${day(c.ackDue)}`;
+    const settled = c.resolvedOn ? ` · ${c.status === 'escalated' ? 'escalated' : 'resolved'} ${day(c.resolvedOn)}` : '';
+    const resolution = c.resolution ? `<p><b>What was done:</b> ${escapeHtml(c.resolution)}</p>` : '';
+    return `
+      <div class="complaint" data-id="${c.id}">
+        <div class="top"><b>${escapeHtml(c.who)}</b><span class="badge st-${escapeHtml(c.status)}">${escapeHtml(statusLabel[c.status] || c.status)}</span>${late}</div>
+        <div class="sub">${escapeHtml(channelLabel[c.channel] || c.channel)} · came in ${day(c.receivedOn)}${acknowledged}${settled}${project}</div>
+        <p>${escapeHtml(c.summary)}</p>
+        ${resolution}
+        <details><summary>Update</summary>
+          <div class="edit">
+            <label>Status <select data-field="status">${optionsHtml(config.statuses, c.status)}</select></label>
+            <label>What was done <textarea data-field="resolution" maxlength="4000" placeholder="What you told them, what you fixed or refunded, or who it went to">${escapeHtml(c.resolution || '')}</textarea></label>
+            <p><button type="button" data-save>Save</button> <span class="muted" data-note role="status"></span></p>
+          </div>
+        </details>
+      </div>`;
+  }
+
+  function wire() {
+    const form = document.getElementById('newcomplaint') as HTMLFormElement;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const note = document.getElementById('newnote')!;
+      const body = Object.fromEntries(new FormData(form));
+      note.textContent = 'Saving…';
+      try {
+        paint(await callApi('/complaints', { method: 'POST', body: JSON.stringify(body) }));
+      } catch (error) {
+        note.textContent = reasonFor(error);
+      }
+    });
+    for (const row of app.querySelectorAll<HTMLElement>('.complaint')) {
+      row.querySelector('[data-save]')!.addEventListener('click', async () => {
+        const note = row.querySelector('[data-note]')!;
+        const status = (row.querySelector('[data-field="status"]') as HTMLSelectElement).value;
+        const resolution = (row.querySelector('[data-field="resolution"]') as HTMLTextAreaElement).value;
+        note.textContent = 'Saving…';
+        try {
+          paint(await callApi(`/complaints/${row.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status, resolution }) }));
+        } catch (error) {
+          note.textContent = reasonFor(error);
+        }
+      });
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>
