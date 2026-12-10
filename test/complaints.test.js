@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { cleanComplaint, complaintChange, ackDue, isLate, today, STATUSES, CHANNELS, cleanFormComplaint, cleanMailComplaint, receiptEmail, complaintFromRow } from '../server/complaints.js';
+import { cleanComplaint, complaintChange, ackDue, isLate, today, STATUSES, CHANNELS, cleanFormComplaint, cleanMailComplaint, receiptEmail, complaintFromRow, forwardingConfirmationLink } from '../server/complaints.js';
 import { readMail, plainTextOf, decodeHeader, parseAddress } from '../server/mail-text.js';
 
 const noonFriday = new Date('2026-12-11T17:00:00Z');
@@ -112,4 +112,12 @@ test('the mail reader finds the sender, the subject and the plain text in real-s
   assert.deepEqual(parseAddress('bob@example.com'), { name: '', email: 'bob@example.com' });
   // A forward that rewrote From keeps the person in Reply-To.
   assert.equal(readMail('From: forwarder@proton.me\nReply-To: Jane <jane@example.com>\n\nhi').email, 'jane@example.com');
+});
+
+test('Proton’s forwarding confirmation is picked out with its link, and nothing else is', () => {
+  const html = 'From: Proton <no-reply@proton.me>\nSubject: Confirm email forwarding\nContent-Type: text/html\n\n<p>Someone wants to forward mail to you.</p><a href="https://account.proton.me/forward-confirm?token=abc123">Confirm forwarding</a> <a href="https://proton.me/support/email-forwarding">Learn more</a>';
+  const mail = readMail(html);
+  assert.equal(forwardingConfirmationLink(mail), 'https://account.proton.me/forward-confirm?token=abc123');
+  assert.equal(forwardingConfirmationLink({ email: 'jane@example.com', subject: 'Please forward this', text: 'https://proton.me/x' }), null, 'only from Proton');
+  assert.equal(forwardingConfirmationLink({ email: 'no-reply@proton.me', subject: 'Your invoice', text: 'https://proton.me/billing' }), null, 'only about forwarding');
 });

@@ -270,3 +270,22 @@ export async function markReceiptSent(env, id, now = new Date()) {
   await env.INTAKE.prepare('UPDATE complaints SET acknowledged_on = ?, updated_at = ? WHERE id = ? AND acknowledged_on IS NULL')
     .bind(today(now), now.toISOString(), id).run();
 }
+
+/**
+ * Proton's "confirm forwarding" mail (2026-12-10). Forwarding complaints@ to the Worker's address
+ * only starts once someone opens the link Proton mails to that address, which lands here. It isn't
+ * a complaint: the inbound route sends Daniel a notification whose link is the confirmation instead
+ * of filing it. Returns the link, or null for any other mail.
+ */
+export function forwardingConfirmationLink(mail) {
+  const sender = String(mail?.email ?? '').toLowerCase();
+  const fromProton = /@(proton\.me|protonmail\.com|pm\.me|protonmail\.ch)$/.test(sender);
+  if (!fromProton) return null;
+  const words = `${mail?.subject ?? ''}\n${mail?.text ?? ''}`;
+  if (!/forward/i.test(words)) return null;
+  const links = String(mail?.text ?? '').match(/https:\/\/[^\s)"'<>]+/g) ?? [];
+  // The confirmation link is Proton's own; skip links to help pages and the like elsewhere.
+  const link = links.find((url) => /^https:\/\/([a-z0-9-]+\.)*proton\.me\//i.test(url) && /forward|confirm|verify|token/i.test(url))
+    ?? links.find((url) => /^https:\/\/([a-z0-9-]+\.)*proton\.me\//i.test(url));
+  return link ?? null;
+}

@@ -103,8 +103,13 @@ Routing added.
 1. Proton → Settings → Identity and addresses → add `complaints@steadfastcode.tech`.
 2. Proton → Settings → Email forwarding → forward from `complaints@steadfastcode.tech` to
    `complaints@in.steadfastcode.tech`, keeping a copy in Proton.
-3. If Proton sends a confirmation email to the forwarding address, it lands in the complaints log as
-   a complaint from Proton; open its link there, then set it to Dismissed.
+3. Proton mails a confirmation to `complaints@in.steadfastcode.tech`, and forwarding starts only once
+   its link is opened. Send it only after step 5 (before that the address has no mail server and the
+   confirmation bounces; Proton can resend it). The Worker passes it on, and the inbound route
+   recognizes it (`forwardingConfirmationLink` in `server/complaints.js`): instead of filing a
+   complaint, it sends Daniel a notification whose link is the confirmation. Tap it, and forwarding
+   is on. If no notification comes, `$W tail -c workers/complaints-mail/wrangler.toml` while
+   resending shows the mail arriving.
 
 Check: email complaints@steadfastcode.tech from another account. It appears on /admin/complaints as
 "Email" within a minute or so, with a notification. If not, `$W tail -c workers/complaints-mail/wrangler.toml`
