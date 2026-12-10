@@ -117,6 +117,25 @@
   .head-tools { display: flex; gap: 8px; margin-left: auto; }
   .head-tools button { font-size: .85rem; padding: 5px 12px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
   .head-tools button:not(:disabled):hover { color: var(--ink); }
+  .head-tools { align-items: center; }
+
+  /* The notifications bell (public/admin/tools.js), on every admin page: a round button with the
+     unread count, and a panel that drops down from the top right. On a phone it takes the width. */
+  .head-tools .bell { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; line-height: 0; }
+  .bell svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bell[aria-expanded="true"] { color: var(--ink); }
+  .bell .badge-n { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--bad, #d33); color: var(--on-accent, #fff); font-size: .65rem; font-weight: 700; line-height: 16px; text-align: center; }
+  .bellpanel { position: fixed; z-index: 45; top: calc(env(safe-area-inset-top, 0px) + 56px); right: 12px; width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px -12px rgb(0 0 0 / .55); }
+  .bellpanel[hidden] { display: none; }
+  .bell-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+  .bell-top button { font-size: 1.2rem; line-height: 1; padding: 2px 10px; }
+  .bell-list > p { margin: 0; padding: 14px; }
+  .bell-item { display: grid; gap: 2px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+  .bell-item:first-child { border-top: 0; }
+  a.bell-item:hover { background: var(--hover); }
+  .bell-item.new { box-shadow: inset 3px 0 0 var(--accent); }
+  .bell-body { color: var(--muted); font-size: .9rem; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .bell-when { color: var(--muted); font-size: .78rem; }
 
   /* "Use the whole page" means the whole page (Daniel, 2026-11-20): no maximum width, a set
      padding at the sides, and as many columns as fit with each card at least 420px wide: two on a
