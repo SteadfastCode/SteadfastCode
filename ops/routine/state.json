@@ -20,9 +20,9 @@
       "lastFail": null
     },
     "SCS-007": {
-      "order": 2,
+      "order": null,
       "title": "Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log",
-      "status": "pending",
+      "status": "done",
       "attempts": 0,
       "cluster": null,
       "branch": null,
@@ -38,9 +38,9 @@
       "lastFail": null
     },
     "SCS-008": {
-      "order": 3,
+      "order": null,
       "title": "Email Routing for in.steadfastcode.tech: complaints@in to the steadfast-complaints-mail Worker (after SCS-007)",
-      "status": "pending",
+      "status": "done",
       "attempts": 0,
       "cluster": null,
       "branch": null,

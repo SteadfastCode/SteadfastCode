@@ -25,21 +25,13 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   reminded. Then yarn gate, PR and merge as usual, then check GET /api/admin/notifications answers
   200. Delete the checklist on main last.
 
-- [ ] **(SCS-007) Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log** [priority]
-  Daniel asked for this on 2026-12-10 ("Can we make it automatic?") and said to do what's needed.
-  PR: https://github.com/SteadfastCode/SteadfastCode/pull/13
-  Follow docs/go-live/2026-12-10-complaints-inbound.md on the branch: 1. Before the merge, migration
-  0032_complaints_inbound.sql on steadfast-intake (additive: three new columns). Check:
-  pragma_table_info('complaints') lists email, phone, source. 2. git merge --no-ff
-  origin/claude/project-thread-wy142e, then yarn gate (not run in the cloud: yarn's host was blocked
-  there). PR and merge. 3. After the deploy: /complaints shows the form and the footer links it. Do
-  not send a test complaint from the form; Daniel will. 4. Steps 3 and 4 of the checklist (the
-  COMPLAINTS_INBOUND_SECRET Pages secret, then wrangler deploy of workers/complaints-mail with the
-  same secret) if the token allows; otherwise note them as left for a box session. 5. Steps 5 and 6
-  (Cloudflare Email Routing on the in subdomain, the Proton address and forward) are Daniel's; leave
-  the checklist on main until he has done them.
+## Proposed
 
-- [ ] **(SCS-008) Email Routing for in.steadfastcode.tech: complaints@in to the steadfast-complaints-mail Worker (after SCS-007)** [priority]
+## Blocked Items
+
+## Completed Items
+
+- [x] **(SCS-008) Email Routing for in.steadfastcode.tech: complaints@in to the steadfast-complaints-mail Worker (after SCS-007)** [priority] (box session 2026-12-10, b720277)
   Daniel asked for complaints@steadfastcode.tech to file into the complaints log, and on 2026-12-10
   added Zone Settings: Edit and Email Routing Rules: Edit to the box's Cloudflare token for this
   step. Do this only after SCS-007 is merged and the Worker steadfast-complaints-mail is deployed
@@ -53,13 +45,19 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   report the error rather than retrying another way.
   After: report the diff. Daniel will set up the Proton address and forward and send a test himself.
   Leave the checklist on main until he confirms.
-
-## Proposed
-
-## Blocked Items
-
-## Completed Items
-
+- [x] **(SCS-007) Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log** [priority] (box session 2026-12-10, b720277)
+  Daniel asked for this on 2026-12-10 ("Can we make it automatic?") and said to do what's needed.
+  PR: https://github.com/SteadfastCode/SteadfastCode/pull/13
+  Follow docs/go-live/2026-12-10-complaints-inbound.md on the branch: 1. Before the merge, migration
+  0032_complaints_inbound.sql on steadfast-intake (additive: three new columns). Check:
+  pragma_table_info('complaints') lists email, phone, source. 2. git merge --no-ff
+  origin/claude/project-thread-wy142e, then yarn gate (not run in the cloud: yarn's host was blocked
+  there). PR and merge. 3. After the deploy: /complaints shows the form and the footer links it. Do
+  not send a test complaint from the form; Daniel will. 4. Steps 3 and 4 of the checklist (the
+  COMPLAINTS_INBOUND_SECRET Pages secret, then wrangler deploy of workers/complaints-mail with the
+  same secret) if the token allows; otherwise note them as left for a box session. 5. Steps 5 and 6
+  (Cloudflare Email Routing on the in subdomain, the Proton address and forward) are Daniel's; leave
+  the checklist on main until he has done them.
 - [x] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log** [priority] (routine 2026-12-09, 980c58c)
   Daniel asked for this on 2026-12-10 (tech E&O insurance application) and said to do what's needed
   to ship it. PR: https://github.com/SteadfastCode/SteadfastCode/pull/10
