@@ -25,7 +25,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   reminded. Then yarn gate, PR and merge as usual, then check GET /api/admin/notifications answers
   200. Delete the checklist on main last.
 
-- [ ] **(SCS-007) Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log**
+- [ ] **(SCS-007) Merge cloud branch claude/project-thread-wy142e: complaints form at /complaints and complaints@ mail into the log** [priority]
   Daniel asked for this on 2026-12-10 ("Can we make it automatic?") and said to do what's needed.
   PR: https://github.com/SteadfastCode/SteadfastCode/pull/13
   Follow docs/go-live/2026-12-10-complaints-inbound.md on the branch: 1. Before the merge, migration
