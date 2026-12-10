@@ -1,0 +1,105 @@
+---
+// /complaints (2026-12-10): where anyone who's unhappy with my work, a bill, or something on a site I
+// built can say so. The form posts to /api/complaints, which files it straight into the complaints
+// log on /admin, notifies me, and emails a receipt. Mail to the complaints address lands in the same
+// log. The process behind it is docs/complaints.md. Like the contact form, it never drops a
+// complaint: if the function isn't there, the script opens the visitor's mail app instead.
+import Base from '../layouts/Base.astro';
+import { business } from '../data/site';
+const sent = Astro.url.searchParams.get('sent');
+---
+<Base title="Something wrong? — Steadfast Code" description={`Unhappy with a site, a bill or anything else I did? Tell me here or email ${business.complaintsEmail}. I read every complaint myself and answer within two business days.`} crumb="Something wrong?">
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Complaints</p>
+      <h1>Something <em>wrong?</em></h1>
+      <p class="answer">
+        If something I built isn't working, a bill doesn't look right, or you're just not happy with how something went, I want to hear it. Use the form or email <a href={`mailto:${business.complaintsEmail}`}>{business.complaintsEmail}</a>. I read every one myself, and you'll hear back from me within two business days, usually sooner.
+      </p>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      {sent === '1' && <p class="notice ok" role="status">Got it, and thank you for telling me. You'll get an email saying so, and I'll get back to you within two business days.</p>}
+      {sent === '0' && <p class="notice" role="alert">The form could not send just now. Please email <a href={`mailto:${business.complaintsEmail}`}>{business.complaintsEmail}</a> instead; I'd rather not miss this.</p>}
+
+      <form class="contact" method="post" action="/api/complaints" data-complaint data-email={business.complaintsEmail}>
+        <div class="row">
+          <label>Name <input name="name" required autocomplete="name" /></label>
+          <label>Email <input name="email" type="email" required autocomplete="email" /></label>
+        </div>
+        <div class="row">
+          <label>Phone <span class="opt">(optional)</span> <input name="phone" type="tel" autocomplete="tel" inputmode="tel" /></label>
+          <label>Which business or website <span class="opt">(if it's about one)</span> <input name="about" autocomplete="organization" /></label>
+        </div>
+        <label>What happened? <textarea name="message" required placeholder="What went wrong, when it started, and what you'd like me to do about it. If a page is broken, the address of the page helps."></textarea></label>
+        <!-- Honeypot: bots fill every field; people never see this one. -->
+        <label class="hp" aria-hidden="true">Company <input name="company" tabindex="-1" autocomplete="off" /></label>
+        <p class="muted" style="font-size:.9rem;max-width:40rem">What you type here is kept in my complaints log so I can answer you and keep a record of how it was settled. It's never shared. See the <a href="/privacy">privacy page</a>.</p>
+        <div><button class="btn big" type="submit">Send it</button></div>
+      </form>
+
+      <p class="muted" style="max-width:40rem;margin-top:2rem">Want to start a project or ask a question instead? That's the <a href="/contact">contact page</a>.</p>
+
+      <!-- If the form endpoint isn't there (a host without the function), open the visitor's mail app
+           with the complaint filled in, so it's never swallowed. Bundled, not inline, so the build
+           minifies it; with JavaScript off the form still posts on its own. -->
+      <script>
+        const form = document.querySelector<HTMLFormElement>('[data-complaint]');
+        if (form) setUpComplaintForm(form);
+
+        function setUpComplaintForm(form: HTMLFormElement) {
+          form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+            button.disabled = true;
+            button.textContent = 'Sending…';
+            try {
+              const sent = await fetch(form.action, { method: 'POST', body: new FormData(form), redirect: 'follow' });
+              // The function took it: show the thank-you the server would have redirected to.
+              if (sent.ok || sent.redirected) {
+                location.assign(sent.redirected ? sent.url : '/complaints?sent=1');
+                return;
+              }
+              // It's there and it failed, so say so. A 404 or a 405 means no function on this host.
+              if (sent.status !== 404 && sent.status !== 405) {
+                location.assign('/complaints?sent=0');
+                return;
+              }
+            } catch (error) {
+              // No network, or the request was blocked: fall through to the mail app.
+            }
+            openMailApp(form, button);
+          });
+        }
+
+        // Last rung: the visitor's own mail app, with the complaint filled in.
+        function openMailApp(form: HTMLFormElement, button: HTMLButtonElement) {
+          const field = new FormData(form);
+          const value = (name: string) => String(field.get(name) ?? '');
+          const body = [
+            `Name: ${value('name')}`,
+            `Email: ${value('email')}`,
+            `Phone: ${value('phone') || '-'}`,
+            `About: ${value('about') || '-'}`,
+            '',
+            value('message'),
+          ].join('\n');
+          const subject = encodeURIComponent(`Complaint — ${value('name')}`);
+          const address = form.dataset.email;
+          location.href = `mailto:${address}?subject=${subject}&body=${encodeURIComponent(body)}`;
+
+          // The page stays put, so put the button back and say what just happened.
+          button.disabled = false;
+          button.textContent = 'Send it';
+          const notice = document.createElement('p');
+          notice.className = 'notice';
+          notice.setAttribute('role', 'status');
+          notice.textContent = `Your mail app should have opened with your message filled in. If it didn't, email ${address} directly.`;
+          form.before(notice);
+        }
+      </script>
+    </div>
+  </section>
+</Base>

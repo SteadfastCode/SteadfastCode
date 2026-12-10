@@ -14,6 +14,8 @@ export const business = {
   owner: 'Daniel Ecker',
   tagline: 'Fast, custom websites for small businesses, churches and nonprofits.',
   email: 'support@steadfastcode.tech',
+  // Where a complaint goes (2026-12-10): it files itself in the complaints log on /admin.
+  complaintsEmail: 'complaints@steadfastcode.tech',
   url: 'https://steadfastcode.tech',
   city: 'Lititz',
   state: 'PA',

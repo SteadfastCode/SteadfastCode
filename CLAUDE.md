@@ -53,6 +53,14 @@ under `docs/research/` and `docs/hosting.md`.
   `docs/ip-checklist.md`, both written for the tech E&O application. Rules in `server/complaints.js`,
   routes `functions/api/admin/complaints/`, table `migrations/0030_complaints.sql`. Here, not in
   Plumb, which is the handyman business (Daniel).
+  Complaints also file themselves (2026-12-10, Daniel: "Can we make it automatic?"): the public
+  form at `/complaints` (footer link "Something wrong?") posts to `functions/api/complaints/`, which
+  writes the log, notifies Daniel and emails a receipt through Resend (the receipt stamps
+  `acknowledged_on`); mail to `complaints@steadfastcode.tech` is a Proton address forwarding to
+  `complaints@in.steadfastcode.tech`, Cloudflare Email Routing on that subdomain (Proton keeps the
+  apex MX), where `workers/complaints-mail` reads it (`server/mail-text.js`) and posts it to
+  `/api/complaints/inbound` with bearer `COMPLAINTS_INBOUND_SECRET`. Columns in
+  `migrations/0032_complaints_inbound.sql`.
 - **The admin's navigation** (2026-12-10): in the app (`public/admin/app.js`) the tab bar is five
   pages, Intake, Leads, Inbox, Care plans and Usage, and only those five (`TAB_BAR`, held there by
   `test/admin-nav.test.js`). A new admin page goes in every page's header nav as usual; in the app

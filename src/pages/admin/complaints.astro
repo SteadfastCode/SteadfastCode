@@ -1,8 +1,8 @@
 ---
 // /admin/complaints (2026-12-10): the complaints log, for the process in docs/complaints.md. Every
 // complaint, whatever way it came in, with the day it came in, the day the acknowledgment is due
-// (two business days), and how it was settled. Open ones first; one still open past its due day
-// says Late. Daniel asked for it here, in the Steadfast Code admin, not in Plumb, which is the
+// (two business days), and how it was settled. Open ones first; one nobody has acknowledged by its
+// due day says Late. Since 2026-12-10 the site's form and the complaints address file their own. Daniel asked for it here, in the Steadfast Code admin, not in Plumb, which is the
 // handyman business. Behind the same Cloudflare Access app as /admin.
 import ThemeBoot from '../../components/ThemeBoot.astro';
 import { CHANNELS, CHANNEL_LABEL, STATUSES, STATUS_LABEL, ACK_BUSINESS_DAYS } from '../../../server/complaints.js';
@@ -40,6 +40,7 @@ const config = {
   .badge.st-acknowledged { color: var(--accent); border-color: var(--accent); }
   .badge.st-resolved { color: var(--ok); border-color: var(--ok); }
   .badge.st-escalated, .badge.late { color: var(--bad); border-color: var(--bad); }
+  .badge.st-dismissed { color: var(--muted); }
 </style>
 <script src={`/admin/app.js?v=${v}`} defer></script>
 <script src={`/admin/tools.js?v=${v}`} defer></script>
@@ -66,6 +67,9 @@ const config = {
     projectId: string | null;
     business: string | null;
     who: string;
+    email: string | null;
+    phone: string | null;
+    source: string;
     channel: string;
     summary: string;
     receivedOn: string;
@@ -135,7 +139,7 @@ const config = {
       : '<p class="muted">No complaints logged.</p>';
     app.innerHTML = `
       <h1>Complaints</h1>
-      <p class="muted">Every complaint goes here, however it came in. Acknowledge it within ${config.ackDays} business days; the steps are in the complaint process (docs/complaints.md in the site repo).</p>
+      <p class="muted">Complaints from the form at /complaints and mail to complaints@steadfastcode.tech land here on their own; log anything else below. Acknowledge each within ${config.ackDays} business days (a form complaint's receipt email does that), then answer it. The steps are in docs/complaints.md in the site repo.</p>
       ${newFormHtml(log)}
       <section class="card"><h2>The log <span class="muted">· ${open} open</span>${lateNote}</h2>${list}</section>`;
     wire();
@@ -163,13 +167,24 @@ const config = {
   function complaintHtml(c: Complaint): string {
     const late = c.late ? ' <span class="badge late">Late</span>' : '';
     const project = c.business ? ` · ${escapeHtml(c.business)}` : '';
-    const acknowledged = c.acknowledgedOn ? ` · acknowledged ${day(c.acknowledgedOn)}` : ` · acknowledge by ${day(c.ackDue)}`;
-    const settled = c.resolvedOn ? ` · ${c.status === 'escalated' ? 'escalated' : 'resolved'} ${day(c.resolvedOn)}` : '';
+    // A form complaint's receipt email is its acknowledgment; it still waits on a real answer.
+    const receiptOnly = c.source === 'form' && c.status === 'open' && c.acknowledgedOn;
+    const acknowledged = receiptOnly
+      ? ` · receipt emailed ${day(c.acknowledgedOn)}, answer by ${day(c.ackDue)}`
+      : c.acknowledgedOn ? ` · acknowledged ${day(c.acknowledgedOn)}` : ` · acknowledge by ${day(c.ackDue)}`;
+    const contact = [
+      c.email ? `<a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a>` : '',
+      c.phone ? `<a href="tel:${escapeHtml(c.phone)}">${escapeHtml(c.phone)}</a>` : '',
+    ].filter(Boolean).join(' · ');
+    const contactLine = contact ? `<div class="sub">${contact}</div>` : '';
+    const settledWord: Record<string, string> = { escalated: 'escalated', dismissed: 'dismissed' };
+    const settled = c.resolvedOn ? ` · ${settledWord[c.status] || 'resolved'} ${day(c.resolvedOn)}` : '';
     const resolution = c.resolution ? `<p><b>What was done:</b> ${escapeHtml(c.resolution)}</p>` : '';
     return `
       <div class="complaint" data-id="${c.id}">
         <div class="top"><b>${escapeHtml(c.who)}</b><span class="badge st-${escapeHtml(c.status)}">${escapeHtml(statusLabel[c.status] || c.status)}</span>${late}</div>
         <div class="sub">${escapeHtml(channelLabel[c.channel] || c.channel)} · came in ${day(c.receivedOn)}${acknowledged}${settled}${project}</div>
+        ${contactLine}
         <p>${escapeHtml(c.summary)}</p>
         ${resolution}
         <details><summary>Update</summary>
