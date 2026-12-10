@@ -52,3 +52,32 @@ test('the honeypot saves nothing', async () => {
   await onRequestPost({ request: post({ ...lead, company: 'bot' }), env: { INTAKE } });
   assert.equal(INTAKE.rows.length, 0);
 });
+
+// "How did you hear about me?" (2026-12-10): optional, stored with the lead and put in the email.
+test('the heard-about-me answer is stored with the lead and emailed, and skipping it is fine', async (t) => {
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => { sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); });
+  const INTAKE = fakeD1();
+  await onRequestPost({ request: post({ ...lead, heard: 'referral', heardDetail: '  Jane at the bakery ' }), env: { INTAKE, RESEND_API_KEY: 'k' } });
+  const saved = INTAKE.rows.find((r) => /INSERT INTO leads/.test(r.sql));
+  assert.match(saved.sql, /heard_from/);
+  assert.equal(saved.args.at(-1), 'A friend, client or someone I know: Jane at the bakery');
+  assert.match(sent[0].text, /Heard about me: A friend, client or someone I know: Jane at the bakery/);
+
+  const skipped = fakeD1();
+  const r = await onRequestPost({ request: post(lead), env: { INTAKE: skipped, RESEND_API_KEY: 'k' } });
+  assert.match(r.headers.get('location'), /sent=1/);
+  assert.equal(skipped.rows.find((row) => /INSERT INTO leads/.test(row.sql)).args.at(-1), null);
+});
+
+test('before the heard_from migration, the lead is still saved without the column', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status: 200 }));
+  const rows = [];
+  const INTAKE = {
+    prepare(sql) {
+      return { bind: (...args) => ({ run: async () => { if (/heard_from/.test(sql)) throw new Error('no such column: heard_from'); rows.push({ sql, args }); } }) };
+    },
+  };
+  await onRequestPost({ request: post({ ...lead, heard: 'search' }), env: { INTAKE, RESEND_API_KEY: 'k' } });
+  assert.equal(rows.filter((r) => /INSERT INTO leads/.test(r.sql)).length, 1);
+});

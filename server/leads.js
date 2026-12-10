@@ -53,6 +53,8 @@ export function leadFromRow(r) {
     why: r.why ?? '',
     // What a contact-form visitor wrote; empty for a lead Daniel added.
     message: r.message ?? '',
+    // How a contact-form visitor heard about Daniel (migration 0033); empty when skipped or added by hand.
+    heardFrom: r.heard_from ?? '',
     nextStep: r.next_step ?? '',
     nextAt: typeof r.next_at === 'string' && DATE_RE.test(r.next_at) ? r.next_at : '',
     createdAt: r.received_at,
@@ -244,7 +246,7 @@ export function mergeImport(existingNames, rows, { now, newId = () => crypto.ran
 
 // ---------------------------------------------------------------- CSV out
 
-const CSV_COLUMNS = ['id', 'kind', 'business', 'category', 'town', 'website', 'siteState', 'mockUrl', 'contact', 'role', 'email', 'phone', 'fit', 'status', 'nextAt', 'nextStep', 'source', 'why', 'message', 'createdAt', 'updatedAt', 'touches'];
+const CSV_COLUMNS = ['id', 'kind', 'business', 'category', 'town', 'website', 'siteState', 'mockUrl', 'contact', 'role', 'email', 'phone', 'fit', 'status', 'nextAt', 'nextStep', 'source', 'heardFrom', 'why', 'message', 'createdAt', 'updatedAt', 'touches'];
 // A cell that starts like a formula (=, +, -, @, a tab) gets a leading apostrophe, which spreadsheets
 // read as "this is text" and hide: anyone can type into the contact form, and what they type ends up
 // in this file, so a cell must never run as a formula when Daniel opens it.

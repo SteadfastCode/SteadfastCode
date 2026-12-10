@@ -127,6 +127,7 @@ const config = {
     source: string;
     why: string;
     message: string;
+    heardFrom: string;
     mockUrl: string;
     updatedAt: string;
     lastTouch: Touch | null;
@@ -375,7 +376,7 @@ const config = {
   function boardRowHtml(lead: Lead): string {
     const searchable = [
       lead.business, lead.town, lead.category, lead.contact, lead.email, lead.phone,
-      lead.why, lead.source, lead.nextStep, config.statusLabel[lead.status],
+      lead.why, lead.source, lead.heardFrom, lead.nextStep, config.statusLabel[lead.status],
       config.kindLabel[lead.kind], lead.mockUrl ? 'mock-up' : '',
     ].join(' ').toLowerCase();
     const data = [
@@ -595,6 +596,7 @@ const config = {
     ${mockRowHtml(lead)}
     ${lead.why ? `<p>${escapeHtml(lead.why)}</p>` : ''}
     ${lead.message ? `<p><span class="muted">They wrote:</span> ${escapeHtml(lead.message)}</p>` : ''}
+    ${lead.heardFrom ? `<p><span class="muted">Heard about me:</span> ${escapeHtml(lead.heardFrom)}</p>` : ''}
     ${lead.source ? `<p class="muted">Source: ${escapeHtml(lead.source)}</p>` : ''}
     <section class="card"><h2>Project</h2>${projectHtml(lead)}<span class="muted" id="startnote"></span></section>
     <section class="card"><h2>Log</h2>
