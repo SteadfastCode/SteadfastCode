@@ -22,6 +22,23 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-005) Merge cloud branch claude/project-thread-wy142e: contract indemnity and indirect-loss lines, complaints log** [proposed]
+  Daniel asked for this on 2026-12-10 (tech E&O insurance application) and said to do what's needed
+  to ship it. PR: https://github.com/SteadfastCode/SteadfastCode/pull/10
+  Steps: 1. Before the merge, run migrations 0029 then 0030 on steadfast-intake (both additive: 0029
+  inserts two contract_lines rows and renumbers standard-line positions, a value change; 0030
+  creates the complaints table): set -a; . ~/.config/steadfast-ai/cloudflare.env; set +a
+  ~/repos/steadfast-analytics/node_modules/.bin/wrangler d1 execute steadfast-intake --remote --file
+  migrations/0029_contract_indemnity_indirect.sql
+  ~/repos/steadfast-analytics/node_modules/.bin/wrangler d1 execute steadfast-intake --remote --file
+  migrations/0030_complaints.sql Check: SELECT id, position FROM contract_lines WHERE id IN
+  ('s-yours-5','s-nop-5','s-fine-3') gives 16, 24, 27; SELECT COUNT(*) FROM complaints gives 0. 2.
+  git merge --no-ff origin/claude/project-thread-wy142e into the worktree, then yarn gate (not run
+  in the cloud: yarn's host was blocked there; Cloudflare's preview build passed). 3. PR and merge
+  as usual. The agreement.ts change is Daniel's own ask. 4. After deploy: /admin/complaints loads
+  and shows 'No complaints logged.'; an unsigned project's contract shows the two new lines. 5.
+  Follow docs/go-live/2026-12-10-contract-complaints.md, and delete it on main once the checks pass.
+
 ## Blocked Items
 
 ## Completed Items

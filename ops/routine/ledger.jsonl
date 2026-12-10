@@ -26,3 +26,4 @@
 {"event":"ack","items":["SCS-002"],"by":"routine","source":"auto","atUtc":"2026-11-22T17:37:11.472Z"}
 {"event":"ack","items":["SCS-003"],"by":"routine","source":"auto","atUtc":"2026-11-22T18:04:29.309Z"}
 {"event":"ack","items":["SCS-004"],"by":"routine","source":"auto","atUtc":"2026-11-23T23:12:09.371Z"}
+{"event":"note","text":"bridge queue.add filed SCS-005 under Proposed","source":"bridge","command":"queue.add","item":"SCS-005","atUtc":"2026-12-10T04:07:22.712Z"}
