@@ -15,6 +15,7 @@ const pages = [
   { href: '/software', title: 'Custom software', note: 'Internal tools, integrations, dashboards and grounded AI assistants, quoted per project.' },
   { href: '/about', title: 'About Daniel', note: 'Who runs Steadfast Code, how the work is done, and where.' },
   { href: '/contact', title: 'Contact', note: 'The form and the email address. Replies usually the same day.' },
+  { href: '/complaints', title: 'Something wrong?', note: 'How to complain about a site, a bill or anything else: a form or an email, read by Daniel and answered within two business days.' },
   { href: '/privacy', title: 'Privacy', note: 'Cookieless first-party visit counting with nothing identifying stored; no advertising, no Google Analytics, no third-party scripts; the form is used only to reply.' },
 ];
 
