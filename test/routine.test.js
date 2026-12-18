@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { queueRequest, groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
+import { queueRequest, auditParked, groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
 import { callRoutineApi } from '../server/routine-api.js';
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -21,15 +21,23 @@ const view = (over = {}) => ({
   repos: over.repos ?? [{ repo: 'plumb', backpressure: { level: 'ok', count: 0 }, items: [] }],
 });
 
-test('only the four queue edits get through, with ids and repos checked', () => {
+test('only the typed actions get through, with ids and repos checked', () => {
   assert.deepEqual(queueRequest({ action: 'promote', repo: 'plumb', id: 'PLB-12' }), { body: { action: 'promote', repo: 'plumb', id: 'PLB-12' } });
   assert.deepEqual(queueRequest({ action: 'prioritize', repo: 'plumb', id: 'PLB-12', off: true }).body.off, true);
   assert.equal(queueRequest({ action: 'demote', repo: 'plumb', id: 'PLB-12', off: true }).body.off, undefined, 'off is only for priority');
   assert.deepEqual(queueRequest({ action: 'ack', items: ['PLB-3'] }), { body: { action: 'ack', items: ['PLB-3'] } });
   assert.deepEqual(queueRequest({ action: 'ack', repo: 'plumb' }), { body: { action: 'ack', repo: 'plumb' } });
+  assert.deepEqual(queueRequest({ action: 'fire' }), { body: { action: 'fire' } });
+  assert.deepEqual(queueRequest({ action: 'fire', repo: 'plumb', id: 'PLB-12' }), { body: { action: 'fire', repo: 'plumb', id: 'PLB-12' } });
+  assert.deepEqual(queueRequest({ action: 'retry', repo: 'plumb', id: 'PLB-12' }), { body: { action: 'retry', repo: 'plumb', id: 'PLB-12' } });
+  assert.deepEqual(queueRequest({ action: 'check', id: 'disk-free', repo: 'plumb' }), { body: { action: 'check', id: 'disk-free' } });
+  assert.deepEqual(queueRequest({ action: 'resupply', repo: 'plumb' }), { body: { action: 'resupply', repo: 'plumb' } });
   for (const bad of [
     { action: 'add', repo: 'plumb', title: 'x' },
-    { action: 'fire' },
+    { action: 'session.start', repo: 'plumb', id: 'PLB-12' },
+    { action: 'fire', id: 'PLB-12' },
+    { action: 'check', id: 'Disk; rm' },
+    { action: 'resupply' },
     { action: 'promote', repo: 'plumb', id: 'plb-12' },
     { action: 'promote', id: 'PLB-12' },
     { action: 'promote', repo: 'a b', id: 'PLB-12' },
@@ -55,10 +63,10 @@ test('items group in the order the page shows them, next-up in line order', () =
 
 test('each item offers only the edits that fit where it sits', () => {
   assert.deepEqual(itemActions({ bucket: 'proposed' }), ['promote', 'prioritize', 'demote']);
-  assert.deepEqual(itemActions({ bucket: 'eligible', priority: true }), ['unprioritize', 'demote']);
+  assert.deepEqual(itemActions({ bucket: 'eligible', priority: true }), ['fire', 'unprioritize', 'demote']);
   assert.deepEqual(itemActions({ bucket: 'unreviewed' }), ['ack']);
   assert.deepEqual(itemActions({ bucket: 'claimed' }), []);
-  assert.deepEqual(itemActions({ bucket: 'blocked' }), [], 'Retry stays on the tailnet dashboard');
+  assert.deepEqual(itemActions({ bucket: 'blocked' }), ['retry']);
   assert.deepEqual(itemActions({ bucket: 'needs-human' }), []);
 });
 
@@ -135,4 +143,10 @@ test('the token stays on the server: the page never names it', () => {
   const page = fs.readFileSync('src/pages/admin/routine.astro', 'utf8');
   assert.doesNotMatch(page, /ROUTINE_VIEW_TOKEN/);
   assert.match(page, /fetch\('\/api\/admin' \+ path/);
+});
+
+test('Run audit now shows only where the audit is parked', () => {
+  assert.equal(auditParked({ audit: { id: 'SAI-99', not_before: '2026-12-25' } }), true);
+  assert.equal(auditParked({ audit: { id: 'SAI-99', not_before: null } }), false);
+  assert.equal(auditParked({ audit: null }), false);
 });

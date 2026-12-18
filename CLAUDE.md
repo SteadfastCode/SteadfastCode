@@ -71,8 +71,9 @@ under `docs/research/` and `docs/hosting.md`.
   the Kol Emet server (`bridge_sync_live`, every 20 s while a fire runs, at least every 2 min), and
   `functions/api/admin/routine/` reads it with `ROUTINE_VIEW_TOKEN` (its own token on kol-emet's
   `/bridge/routine`, never `BRIDGE_TOKEN`). Usage (red when unreadable), the gate, what needs Daniel,
-  what's running, each repo's queue, recent fires, checks, and four queue edits: promote, demote,
-  priority, ack. Fire now, Retry and Run check stay on the tailnet dashboard. Rules in
+  what's running, each repo's queue, recent fires, checks, and every tailnet-dashboard button: Fire
+  now (plain, on a repo, on an item), promote, demote, priority, ack, Retry, Run check and Run
+  audit. The token sends only those typed commands, never free text or sessions. Rules in
   `server/routine.js`, the server call in `server/routine-api.js`. In the app it's under ☰ Settings.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):
   every admin page's header lists the `notifications` queue (`server/notify.js`) with an unread

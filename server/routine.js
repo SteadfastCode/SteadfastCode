@@ -15,11 +15,16 @@ export function routineApiBase(env) {
   return base.replace(/\/+$/, '');
 }
 
-/** The four queue edits the page can send. Anything else stays on the tailnet dashboard. */
-export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack'];
+/**
+ * What the page can send: the queue edits, and the tailnet dashboard's other buttons (Daniel,
+ * 2026-12-18: "the whole point is for me to be able to do things from the app"). Each is one typed
+ * command on the box. Nothing here sends free text or starts a Claude session.
+ */
+export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'retry', 'check', 'resupply'];
 
 const ITEM_ID = /^[A-Z]{2,4}-\d+$/;
 const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+const CHECK_ID = /^[a-z0-9-]{1,64}$/;
 
 /**
  * A queue edit from the page, checked and reduced to what kol-emet takes. Kol-emet and the box
@@ -48,8 +53,32 @@ export function queueRequest(input) {
     if (items.length) body.items = items;
     return { body };
   }
+  if (action === 'fire') {
+    // Fire now: on its own, aimed at a repo, or aimed at one item in a repo.
+    const item = input.id == null || input.id === '' ? null : String(input.id);
+    if (item && !repo) {
+      return { error: 'A fire aimed at an item needs its repo.' };
+    }
+    if (item && !ITEM_ID.test(item)) {
+      return { error: 'Item ids look like SAI-123.' };
+    }
+    const body = { action };
+    if (repo) body.repo = repo;
+    if (item) body.id = item;
+    return { body };
+  }
+  if (action === 'check') {
+    const id = String(input.id ?? '');
+    if (!CHECK_ID.test(id)) {
+      return { error: 'Check ids look like disk-free.' };
+    }
+    return { body: { action, id } };
+  }
   if (!repo) {
     return { error: `${action} needs a repo.` };
+  }
+  if (action === 'resupply') {
+    return { body: { action, repo } };
   }
   const id = String(input.id ?? '');
   if (!ITEM_ID.test(id)) {
@@ -68,7 +97,7 @@ export const BUCKETS = [
   { id: 'proposed', label: 'Proposed', help: 'The routine won’t take these until they’re promoted, by you or by auto-promote.' },
   { id: 'needs-human', label: 'Needs you', help: 'Tagged needs-human. The routine won’t take these.' },
   { id: 'waiting', label: 'Waiting', help: 'Held back by a date or by another item.' },
-  { id: 'blocked', label: 'Blocked', help: 'Tried and stopped. The reason is on each one.' },
+  { id: 'blocked', label: 'Blocked', help: 'Tried and stopped. The reason is on each one. Retry hands it back to the routine.' },
 ];
 
 /** An item's bucket, falling back to its state for a box too old to send one. */
@@ -95,10 +124,13 @@ export function groupItems(items = []) {
   return groups;
 }
 
-/** What the page can offer on one item. The rest is the tailnet dashboard's. */
+/** What the page can offer on one item, where it sits. */
 export function itemActions(item) {
   const bucket = bucketOf(item);
   const actions = [];
+  if (bucket === 'eligible') {
+    actions.push('fire');
+  }
   if (bucket === 'proposed') {
     actions.push('promote');
   }
@@ -108,6 +140,9 @@ export function itemActions(item) {
   }
   if (bucket === 'unreviewed') {
     actions.push('ack');
+  }
+  if (bucket === 'blocked') {
+    actions.push('retry');
   }
   return actions;
 }
@@ -207,4 +242,9 @@ export function fireWords(fire) {
   const reasons = (fire.reasons ?? []).join('; ');
   const decision = String(fire.decision ?? 'unknown').replace(/-/g, ' ');
   return reasons ? `${decision}: ${reasons}` : decision;
+}
+
+/** Whether a repo's backlog audit is parked, so Run audit now has something to do. */
+export function auditParked(repo) {
+  return Boolean(repo?.audit?.id && repo.audit.not_before);
 }

@@ -7,8 +7,9 @@
 // as /admin.
 //
 // What's here: the verdict, usage and the gate, what needs Daniel, what's running, every repo's
-// queue, the recent fires and the checks, plus the four queue edits made most (promote, demote,
-// priority, ack). Fire now, Retry, Run check and Run audit stay on the tailnet dashboard for now.
+// queue, the recent fires and the checks, and every button the tailnet dashboard has: Fire now
+// (plain, on a repo, or on one item), promote, demote, priority, ack, Retry, Run check and Run audit.
+// Daniel, 2026-12-18: "the whole point is for me to be able to do things from the app"
 import ThemeBoot from '../../components/ThemeBoot.astro';
 
 const v = Date.now().toString(36);
@@ -47,13 +48,14 @@ const v = Date.now().toString(36);
   .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
   .item code, .line code { font-size: .85em; }
   .item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .item .acts button, .card h2 button { font-size: .85rem; padding: 4px 10px; }
+  .item .acts button, .card h2 button, .topline button, .line button { font-size: .85rem; padding: 4px 10px; }
+  .line button { margin-left: auto; }
   button.arming { color: var(--warn); border-color: var(--warn); }
   .item pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: 6px 0 0; }
   .note { color: var(--muted); font-size: .85rem; flex-basis: 100%; }
   .note:empty { display: none; }
   .line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
-  .line:first-child { border-top: 0; }
+  h2 + .line { border-top: 0; }
   .item, .line, .run { overflow-wrap: anywhere; }
 </style>
 <script src={`/admin/app.js?v=${v}`} defer></script>
@@ -67,7 +69,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords } from '../../../server/routine.js';
+  import { groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords, auditParked } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -130,7 +132,8 @@ const v = Date.now().toString(36);
     const errorLine = loadError ? `<p class="error">Couldn’t refresh: ${escapeHtml(loadError)}</p>` : '';
     app.innerHTML = `
       <section class="card">
-        <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span></div>
+        <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span>${buttonHtml('fire:any', 'fire', { confirm: 'Run a fire now? It skips the away check and the 5-hour cap; the weekly reserve and the cap on fires at once still hold.', label: 'Fire now' })}</div>
+        <p class="note" data-note="fire:any">${escapeHtml(notes.get('fire:any') ?? '')}</p>
         <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
         <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
         ${errorLine}
@@ -140,8 +143,7 @@ const v = Date.now().toString(36);
       <h2>Repos</h2>
       <div class="repos">${(view.repos ?? []).map(repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
       ${firesHtml(live.fires ?? [])}
-      ${checksHtml(status.checks ?? [])}
-      <p class="muted">Fire now, Retry, Run check and the audits are still on the tailnet dashboard.</p>`;
+      ${checksHtml(status.checks ?? [])}`;
     wire();
   }
 
@@ -169,16 +171,20 @@ const v = Date.now().toString(36);
   function repoHtml(repo: any): string {
     const groups = groupItems(repo.items ?? []);
     const unreviewed = groups.find((g: any) => g.id === 'unreviewed')?.items.length ?? 0;
-    const ackKey = `ack:${repo.repo}`;
+    const ackKey = `repo:${repo.repo}`;
     const ackAll = unreviewed > 1
-      ? ` <button type="button" data-key="${escapeHtml(ackKey)}" data-action="ack" data-repo="${escapeHtml(repo.repo)}" data-confirm="Ack all ${unreviewed} in ${escapeHtml(repo.repo)}? There is no undo.">Ack all ${unreviewed}</button>`
+      ? ` ${buttonHtml(ackKey, 'ack', { repo: repo.repo, confirm: `Ack all ${unreviewed} in ${repo.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })}`
+      : '';
+    const fire = ` ${buttonHtml(ackKey, 'fire', { repo: repo.repo, confirm: `Fire on ${repo.repo} now? It takes the next item in its line.`, label: 'Fire' })}`;
+    const audit = auditParked(repo)
+      ? ` ${buttonHtml(ackKey, 'resupply', { repo: repo.repo, confirm: `Let ${repo.audit.id}, the backlog audit parked until ${repo.audit.not_before}, run on the next fire?`, label: 'Run audit now' })}`
       : '';
     const pressure = repo.backpressure && repo.backpressure.level !== 'ok'
       ? ` <span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
       : '';
     const done = repo.last_completed ? `Last shipped ${escapeHtml(repo.last_completed.itemId)} ${escapeHtml(relative(repo.last_completed.at))}` : 'Nothing shipped yet';
     const buckets = groups.map((group: any) => bucketHtml(repo.repo, group)).join('') || '<p class="muted">Nothing open.</p>';
-    return `<section class="card"><h2>${escapeHtml(repo.repo)}${pressure}${ackAll}</h2>
+    return `<section class="card"><h2>${escapeHtml(repo.repo)}${pressure}${fire}${ackAll}${audit}</h2>
       <p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>
       <p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>
       ${buckets}</section>`;
@@ -194,8 +200,10 @@ const v = Date.now().toString(36);
     </details>`;
   }
 
-  const ACTION_LABEL: Record<string, string> = { promote: 'Promote', demote: 'Demote', prioritize: 'Priority', unprioritize: 'Drop priority', ack: 'Ack' };
+  const ACTION_LABEL: Record<string, string> = { promote: 'Promote', demote: 'Demote', prioritize: 'Priority', unprioritize: 'Drop priority', ack: 'Ack', fire: 'Fire on this', retry: 'Retry' };
   const ACTION_CONFIRM: Record<string, string> = {
+    fire: 'Fire on {id} now? A fire claims it straight away if the gate allows.',
+    retry: 'Hand {id} back to the routine with its attempts reset?',
     promote: 'Promote {id}? The routine may take it on the next fire.',
     demote: 'Demote {id}? It becomes needs-human and the routine won’t take it.',
     prioritize: 'Put {id} first in line?',
@@ -218,7 +226,7 @@ const v = Date.now().toString(36);
       : '';
     const buttons = itemActions(item).map((action) => {
       const confirm = ACTION_CONFIRM[action].replace('{id}', item.item);
-      return `<button type="button" data-key="${escapeHtml(key)}" data-action="${action}" data-repo="${escapeHtml(repoName)}" data-id="${escapeHtml(item.item)}" data-confirm="${escapeHtml(confirm)}">${ACTION_LABEL[action]}</button>`;
+      return buttonHtml(key, action, { repo: repoName, id: item.item, confirm, label: ACTION_LABEL[action] });
     }).join('');
     const acts = buttons ? `<div class="acts">${buttons}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>` : '';
     return `<div class="item"><code>${escapeHtml(item.item)}</code> ${escapeHtml(item.title)}
@@ -231,8 +239,21 @@ const v = Date.now().toString(36);
   }
 
   function checksHtml(checks: any[]): string {
-    const rows = checks.map((check) => `<div class="line"><span class="${check.ok ? '' : 'tone-bad'}">${check.ok ? '' : '⚠ '}<code>${escapeHtml(check.id)}</code></span><span class="sub">${escapeHtml(check.summary ?? '')} · ${escapeHtml(relative(check.at))}</span></div>`).join('');
+    const rows = checks.map((check) => {
+      const key = `check:${check.id}`;
+      const run = buttonHtml(key, 'check', { id: check.id, confirm: `Run ${check.id} now?`, label: 'Run' });
+      return `<div class="line"><span class="${check.ok ? '' : 'tone-bad'}">${check.ok ? '' : '⚠ '}<code>${escapeHtml(check.id)}</code></span><span class="sub">${escapeHtml(check.summary ?? '')} · ${escapeHtml(relative(check.at))}</span>${run}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>`;
+    }).join('');
     return `<section class="card"><h2>Checks</h2>${rows || '<p class="muted">The box hasn’t sent any checks yet.</p>'}</section>`;
+  }
+
+  type ButtonOptions = { repo?: string; id?: string; confirm: string; label: string };
+
+  /** One action button. `key` names the note it writes its answer into. */
+  function buttonHtml(key: string, action: string, options: ButtonOptions): string {
+    const repo = options.repo ? ` data-repo="${escapeHtml(options.repo)}"` : '';
+    const id = options.id ? ` data-id="${escapeHtml(options.id)}"` : '';
+    return `<button type="button" data-key="${escapeHtml(key)}" data-action="${action}"${repo}${id} data-confirm="${escapeHtml(options.confirm)}">${escapeHtml(options.label)}</button>`;
   }
 
   function setNote(key: string, text: string) {
@@ -246,7 +267,8 @@ const v = Date.now().toString(36);
   async function send(button: HTMLButtonElement) {
     const key = button.dataset.key!;
     const action = button.dataset.action!;
-    const request: Record<string, unknown> = { action, repo: button.dataset.repo };
+    const request: Record<string, unknown> = { action };
+    if (button.dataset.repo) request.repo = button.dataset.repo;
     if (action === 'unprioritize') {
       request.action = 'prioritize';
       request.off = true;
