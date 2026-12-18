@@ -66,6 +66,14 @@ under `docs/research/` and `docs/hosting.md`.
   `test/admin-nav.test.js`). A new admin page goes in every page's header nav as usual; in the app
   it shows up in ☰ Settings → Pages on its own. The app's top bar is the menu, the title and the
   bell, nothing else; the theme switch lives in Settings there (`public/admin/tools.js`).
+- **The routine, `/admin/routine`** (2026-12-18): the Steadfast AI routine (the box's hourly
+  fires) beside the rest of the admin, so Daniel has one place to check. The box pushes its state to
+  the Kol Emet server (`bridge_sync_live`, every 20 s while a fire runs, at least every 2 min), and
+  `functions/api/admin/routine/` reads it with `ROUTINE_VIEW_TOKEN` (its own token on kol-emet's
+  `/bridge/routine`, never `BRIDGE_TOKEN`). Usage (red when unreadable), the gate, what needs Daniel,
+  what's running, each repo's queue, recent fires, checks, and four queue edits: promote, demote,
+  priority, ack. Fire now, Retry and Run check stay on the tailnet dashboard. Rules in
+  `server/routine.js`, the server call in `server/routine-api.js`. In the app it's under ☰ Settings.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):
   every admin page's header lists the `notifications` queue (`server/notify.js`) with an unread
   count; opening it marks them read. Complaint reminders (due today, then late) are queued when the

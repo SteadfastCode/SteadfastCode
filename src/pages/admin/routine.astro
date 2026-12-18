@@ -1,0 +1,320 @@
+---
+// /admin/routine (2026-12-18): the Steadfast AI routine, here beside the rest of the admin so
+// there's one place to check. It used to be only on the tailnet dashboard on the steadfast-ai
+// box. The box pushes its state to the Kol Emet server, at least every 2 minutes and every 20
+// seconds while a fire runs, and this page reads it from there through
+// functions/api/admin/routine/, so it works from anywhere. Behind the same Cloudflare Access app
+// as /admin.
+//
+// What's here: the verdict, usage and the gate, what needs Daniel, what's running, every repo's
+// queue, the recent fires and the checks, plus the four queue edits made most (promote, demote,
+// priority, ack). Fire now, Retry, Run check and Run audit stay on the tailnet dashboard for now.
+import ThemeBoot from '../../components/ThemeBoot.astro';
+
+const v = Date.now().toString(36);
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Routine — Steadfast Code admin</title>
+<link rel="stylesheet" href={`/intake/form.css?v=${v}`}>
+<ThemeBoot />
+<style is:global>
+  .topline { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .topline h1 { margin: 0; }
+  .chip { font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+  .tone-ok { color: var(--ok); }
+  .tone-warn { color: var(--warn); }
+  .tone-bad { color: var(--bad); }
+  .facts { color: var(--muted); font-size: .92rem; margin: 6px 0 0; }
+  .facts b { color: var(--ink); font-weight: 600; }
+  ul.att { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  ul.att li { border-left: 3px solid var(--line); padding: 6px 10px; }
+  ul.att li.bad { border-left-color: var(--bad); }
+  ul.att li.warn { border-left-color: var(--warn); }
+  .run { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 6px 0; }
+  .run .sub, .line .sub, .item .sub { color: var(--muted); font-size: .85rem; }
+  .run blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
+  .repos { display: grid; gap: 14px; align-items: start; margin-bottom: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .repos .card { margin: 0; }
+  .repos h2 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  details.bucket { border-top: 1px solid var(--line); }
+  details.bucket > summary { cursor: pointer; padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; }
+  details.bucket .help { color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
+  .item code, .line code { font-size: .85em; }
+  .item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .item .acts button, .card h2 button { font-size: .85rem; padding: 4px 10px; }
+  button.arming { color: var(--warn); border-color: var(--warn); }
+  .item pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: 6px 0 0; }
+  .note { color: var(--muted); font-size: .85rem; flex-basis: 100%; }
+  .note:empty { display: none; }
+  .line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .line:first-child { border-top: 0; }
+  .item, .line, .run { overflow-wrap: anywhere; }
+</style>
+<script src={`/admin/app.js?v=${v}`} defer></script>
+<script src={`/admin/tools.js?v=${v}`} defer></script>
+</head>
+<body>
+<header class="admin-head stick"><div class="in"><span class="mark">Steadfast Code <span class="muted">admin</span></span><nav aria-label="Admin"><a href="/admin">Intake</a><a href="/admin/leads">Leads</a><a href="/admin/inbox">Inbox</a><a href="/admin/care">Care plans</a><a href="/admin/complaints">Complaints</a><a href="/admin/routine" aria-current="page">Routine</a><a href="/admin/usage">Usage</a></nav></div></header>
+<main id="app"><p class="muted">Loading…</p></main>
+<script>
+  // /admin/routine, written to be read; Astro bundles and minifies it for the build. The page
+  // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
+  // Open lists stay open across a repaint. A queue button asks once more before it sends, then
+  // shows the box's answer under itself and refreshes the view.
+  import { groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords } from '../../../server/routine.js';
+
+  const REFRESH_MS = 15_000;
+  // How long a button waits for its second tap before it forgets the first.
+  const ARM_MS = 4_000;
+  // How long the page keeps asking for an answer the box hasn't sent yet.
+  const REPLY_TRIES = 6;
+
+  const app = document.getElementById('app')!;
+  // Which lists are open, by key, so a repaint doesn't fold them.
+  const openKeys = new Set<string>();
+  // A note under a button, by key, kept across repaints until the next one.
+  const notes = new Map<string, string>();
+  let busy = false;
+  let lastView: any = null;
+
+  const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+  /** Everything written into the page goes through here: titles and reasons come from repos and logs. */
+  function escapeHtml(value: unknown): string {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
+  }
+
+  async function callApi(path: string, init: RequestInit = {}): Promise<any> {
+    const response = await fetch('/api/admin' + path, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...(init.headers || {}) },
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `Error ${response.status}`);
+    return body;
+  }
+
+  function reasonFor(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  async function load() {
+    // A button waiting for its second tap would lose it to a repaint; the next tick will do.
+    if (busy || app.querySelector('button.arming')) return;
+    try {
+      lastView = await callApi('/routine');
+      paint(lastView);
+    } catch (error) {
+      if (lastView) {
+        paint(lastView, reasonFor(error));
+      } else {
+        app.innerHTML = `<h1>Routine</h1><p class="error">${escapeHtml(reasonFor(error))}</p>`;
+      }
+    }
+  }
+
+  function paint(view: any, loadError = '') {
+    const live = view.live ?? {};
+    const status = live.status ?? {};
+    const word = verdict(view);
+    const gate = status.gate;
+    const gateText = !gate ? 'gate unknown' : gate.ok === false ? `gate closed: ${(gate.reasons ?? []).join('; ')}` : 'gate open';
+    const lastFire = (live.fires ?? [])[0];
+    const usageTone = status.usage?.unreadable ? ' class="tone-bad"' : '';
+    const errorLine = loadError ? `<p class="error">Couldn’t refresh: ${escapeHtml(loadError)}</p>` : '';
+    app.innerHTML = `
+      <section class="card">
+        <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span></div>
+        <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
+        <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
+        ${errorLine}
+      </section>
+      ${attentionHtml(view)}
+      ${nowHtml(live)}
+      <h2>Repos</h2>
+      <div class="repos">${(view.repos ?? []).map(repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
+      ${firesHtml(live.fires ?? [])}
+      ${checksHtml(status.checks ?? [])}
+      <p class="muted">Fire now, Retry, Run check and the audits are still on the tailnet dashboard.</p>`;
+    wire();
+  }
+
+  function attentionHtml(view: any): string {
+    const list = attention(view);
+    const body = list.length
+      ? `<ul class="att">${list.map((entry) => `<li class="${entry.kind}">${escapeHtml(entry.text)}</li>`).join('')}</ul>`
+      : '<p class="muted">Nothing.</p>';
+    return `<section class="card"><h2>Needs you</h2>${body}</section>`;
+  }
+
+  function nowHtml(live: any): string {
+    const running = (live.running ?? []).map((run: any) => {
+      const tool = run.last_tool ? ` · ${escapeHtml(run.last_tool.name)}${run.last_tool.target ? `: ${escapeHtml(run.last_tool.target)}` : ''}` : '';
+      const said = run.last_text ? `<blockquote>${escapeHtml(run.last_text)}</blockquote>` : '';
+      return `<div class="run"><b>${escapeHtml(run.repo)}</b>${run.item ? ` · <code>${escapeHtml(run.item)}</code>` : ''} ${escapeHtml(run.title ?? '')}
+        <div class="sub">${escapeHtml(run.phase ?? 'run')} · ${run.minutes_in ?? '?'} min in${run.turns != null ? ` · ${run.turns} turns` : ''}${tool}</div>${said}</div>`;
+    }).join('');
+    const waiting = (live.waiting ?? []).map((w: any) => `<div class="line"><span>Fire now press waiting for a slot</span><span class="sub">${escapeHtml(relative(w.since))}${w.reason ? ` · ${escapeHtml(w.reason)}` : ''}</span></div>`).join('');
+    const pending = (live.pending_edits ?? []).map((e: any) => `<div class="line"><span>${escapeHtml(e.action)} ${escapeHtml(e.id ?? e.title ?? '')}</span><span class="sub">${escapeHtml(e.repo)} · lands when the fire on it ends</span></div>`).join('');
+    const body = running + waiting + pending || '<p class="muted">Nothing running.</p>';
+    return `<section class="card"><h2>Now</h2>${body}</section>`;
+  }
+
+  function repoHtml(repo: any): string {
+    const groups = groupItems(repo.items ?? []);
+    const unreviewed = groups.find((g: any) => g.id === 'unreviewed')?.items.length ?? 0;
+    const ackKey = `ack:${repo.repo}`;
+    const ackAll = unreviewed > 1
+      ? ` <button type="button" data-key="${escapeHtml(ackKey)}" data-action="ack" data-repo="${escapeHtml(repo.repo)}" data-confirm="Ack all ${unreviewed} in ${escapeHtml(repo.repo)}? There is no undo.">Ack all ${unreviewed}</button>`
+      : '';
+    const pressure = repo.backpressure && repo.backpressure.level !== 'ok'
+      ? ` <span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
+      : '';
+    const done = repo.last_completed ? `Last shipped ${escapeHtml(repo.last_completed.itemId)} ${escapeHtml(relative(repo.last_completed.at))}` : 'Nothing shipped yet';
+    const buckets = groups.map((group: any) => bucketHtml(repo.repo, group)).join('') || '<p class="muted">Nothing open.</p>';
+    return `<section class="card"><h2>${escapeHtml(repo.repo)}${pressure}${ackAll}</h2>
+      <p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>
+      <p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>
+      ${buckets}</section>`;
+  }
+
+  function bucketHtml(repoName: string, group: any): string {
+    const key = `bucket:${repoName}:${group.id}`;
+    const open = openKeys.has(key) ? ' open' : '';
+    return `<details class="bucket" data-open-key="${escapeHtml(key)}"${open}>
+      <summary><span>${escapeHtml(group.label)}</span><b>${group.items.length}</b></summary>
+      <p class="help">${escapeHtml(group.help)}</p>
+      ${group.items.map((item: any) => itemHtml(repoName, item)).join('')}
+    </details>`;
+  }
+
+  const ACTION_LABEL: Record<string, string> = { promote: 'Promote', demote: 'Demote', prioritize: 'Priority', unprioritize: 'Drop priority', ack: 'Ack' };
+  const ACTION_CONFIRM: Record<string, string> = {
+    promote: 'Promote {id}? The routine may take it on the next fire.',
+    demote: 'Demote {id}? It becomes needs-human and the routine won’t take it.',
+    prioritize: 'Put {id} first in line?',
+    unprioritize: 'Take {id} off priority?',
+    ack: 'Ack {id} as reviewed? There is no undo.',
+  };
+
+  function itemHtml(repoName: string, item: any): string {
+    const key = `item:${repoName}:${item.item}`;
+    const facts = [];
+    if (item.position) facts.push(item.position === 1 ? 'next' : `#${item.position}`);
+    if (item.priority) facts.push('priority');
+    if (item.why) facts.push(escapeHtml(item.why));
+    if (item.blocked_detail) facts.push(escapeHtml(firstLine(item.blocked_detail)));
+    if (item.merge_sha) facts.push(`merged ${escapeHtml(String(item.merge_sha).slice(0, 7))} ${escapeHtml(relative(item.completed_at))}`);
+    if (item.auto) facts.push(item.auto.status === 'due' ? 'auto-promotes on the next fire' : `auto-promote held: ${escapeHtml(item.auto.reason ?? 'no reason given')}`);
+    const bodyKey = `body:${repoName}:${item.item}`;
+    const body = item.body
+      ? `<details data-open-key="${escapeHtml(bodyKey)}"${openKeys.has(bodyKey) ? ' open' : ''}><summary>What it would do</summary><pre>${escapeHtml(item.body)}</pre></details>`
+      : '';
+    const buttons = itemActions(item).map((action) => {
+      const confirm = ACTION_CONFIRM[action].replace('{id}', item.item);
+      return `<button type="button" data-key="${escapeHtml(key)}" data-action="${action}" data-repo="${escapeHtml(repoName)}" data-id="${escapeHtml(item.item)}" data-confirm="${escapeHtml(confirm)}">${ACTION_LABEL[action]}</button>`;
+    }).join('');
+    const acts = buttons ? `<div class="acts">${buttons}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>` : '';
+    return `<div class="item"><code>${escapeHtml(item.item)}</code> ${escapeHtml(item.title)}
+      ${facts.length ? `<div class="sub">${facts.join(' · ')}</div>` : ''}${body}${acts}</div>`;
+  }
+
+  function firesHtml(fires: any[]): string {
+    const rows = fires.slice(0, 12).map((fire) => `<div class="line"><span class="sub">${escapeHtml(relative(fire.at))}</span><span>${escapeHtml(fire.picked ?? '—')}</span><span class="sub">${escapeHtml(fireWords(fire))}${fire.manual ? ' · Fire now' : ''}</span></div>`).join('');
+    return `<section class="card"><h2>Recent fires</h2>${rows || '<p class="muted">None recorded.</p>'}</section>`;
+  }
+
+  function checksHtml(checks: any[]): string {
+    const rows = checks.map((check) => `<div class="line"><span class="${check.ok ? '' : 'tone-bad'}">${check.ok ? '' : '⚠ '}<code>${escapeHtml(check.id)}</code></span><span class="sub">${escapeHtml(check.summary ?? '')} · ${escapeHtml(relative(check.at))}</span></div>`).join('');
+    return `<section class="card"><h2>Checks</h2>${rows || '<p class="muted">The box hasn’t sent any checks yet.</p>'}</section>`;
+  }
+
+  function setNote(key: string, text: string) {
+    notes.set(key, text);
+    for (const element of app.querySelectorAll<HTMLElement>('[data-note]')) {
+      if (element.dataset.note === key) element.textContent = text;
+    }
+  }
+
+  /** Send one queue edit, then wait for the box's answer a little at a time. */
+  async function send(button: HTMLButtonElement) {
+    const key = button.dataset.key!;
+    const action = button.dataset.action!;
+    const request: Record<string, unknown> = { action, repo: button.dataset.repo };
+    if (action === 'unprioritize') {
+      request.action = 'prioritize';
+      request.off = true;
+    }
+    if (action === 'ack' && button.dataset.id) {
+      request.items = [button.dataset.id];
+      delete request.repo;
+    } else if (button.dataset.id) {
+      request.id = button.dataset.id;
+    }
+    busy = true;
+    button.disabled = true;
+    setNote(key, 'Sent to the box…');
+    try {
+      let answer = await callApi('/routine/queue', { method: 'POST', body: JSON.stringify(request) });
+      for (let tries = 0; !answer.done && tries < REPLY_TRIES; tries += 1) {
+        setNote(key, answer.request_status === 'pending' ? 'Waiting for the box to pick it up…' : 'The box is on it…');
+        answer = await callApi(`/routine/reply/${answer.id}`);
+      }
+      setNote(key, answer.done ? firstLine(answer.reply.text) : 'Sent. The box hasn’t answered yet; the page will show the change once it does.');
+    } catch (error) {
+      setNote(key, reasonFor(error));
+    } finally {
+      busy = false;
+      button.disabled = false;
+    }
+    await load();
+  }
+
+  function wire() {
+    for (const details of app.querySelectorAll<HTMLDetailsElement>('details[data-open-key]')) {
+      details.addEventListener('toggle', () => {
+        const key = details.dataset.openKey!;
+        if (details.open) openKeys.add(key);
+        else openKeys.delete(key);
+      });
+    }
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
+      const label = button.textContent ?? '';
+      let disarm = 0;
+      button.addEventListener('click', () => {
+        // The first tap says what will happen; the second, within a few seconds, does it.
+        if (!button.classList.contains('arming')) {
+          button.classList.add('arming');
+          button.textContent = `Sure? ${label}`;
+          setNote(button.dataset.key!, button.dataset.confirm ?? '');
+          disarm = window.setTimeout(() => {
+            button.classList.remove('arming');
+            button.textContent = label;
+            setNote(button.dataset.key!, '');
+          }, ARM_MS);
+          return;
+        }
+        window.clearTimeout(disarm);
+        button.classList.remove('arming');
+        button.textContent = label;
+        send(button);
+      });
+    }
+  }
+
+  load();
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') load();
+  }, REFRESH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') load();
+  });
+</script>
+</body>
+</html>
