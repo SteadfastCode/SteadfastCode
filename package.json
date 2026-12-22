@@ -14,9 +14,9 @@
     "gate": "yarn build && yarn test"
   },
   "dependencies": {
-    "@astrojs/sitemap": "3.7.6",
+    "@astrojs/sitemap": "3.7.7",
     "@fontsource-variable/roboto-slab": "^5.2.5",
-    "astro": "7.4.13"
+    "astro": "7.4.14"
   },
   "devDependencies": {
     "axe-core": "4.10.2"
