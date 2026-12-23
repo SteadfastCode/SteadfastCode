@@ -4,7 +4,7 @@
     "SCS-009": {
       "order": 1,
       "title": "Merge cloud branch claude/project-thread-g06ceg: shared documents on a project (PR 16)",
-      "status": "claimed",
+      "status": "done",
       "attempts": 1,
       "cluster": null,
       "branch": "routine/item/SCS-009",
