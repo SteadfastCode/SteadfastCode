@@ -595,8 +595,47 @@
   .doc-versions { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
   .doc-versions summary { cursor: pointer; color: var(--muted); }
   #docbody { min-height: 55dvh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; }
-  #dochelp { margin: 0 0 6px; line-height: 1.8; }
-  #dochelp code { white-space: nowrap; }
+  /* One part at a time (2026-12-23): each block and list item has a pencil at its right, shown on hover
+     or focus with a mouse and always, faintly, on a touch screen. */
+  .doc-line { position: relative; padding-right: 36px; border-radius: 6px; }
+  /* Every pencil lines up on one edge: the reading width plus the pencil's own room. */
+  .doc-body > .doc-line, .doc-body li.doc-line { max-width: calc(46rem + 36px); }
+  .doc-line > ul, .doc-line > ol { margin-right: -36px; }
+  .doc-pencil { position: absolute; top: 0; right: 0; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: transparent; color: var(--muted); opacity: 0; transition: opacity .12s; }
+  .doc-pencil:focus-visible, .doc-line:hover:not(:has(.doc-line:hover)) > .doc-pencil { opacity: 1; }
+  .doc-line:hover:not(:has(.doc-line:hover)):not(.doc-editing) { background: var(--hover); }
+  @media (hover: none) { .doc-pencil { opacity: .55; } }
+  .doc-editing { background: none; padding-right: 0; }
+  .doc-editing > :not(.doc-inline-edit, ul, ol) { display: none; }
+  .doc-inline-edit { margin: 6px 0 10px; }
+  .doc-inline-edit textarea { width: 100%; min-height: 3.2em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; resize: vertical; }
+  .doc-inline-edit .error:empty { display: none; }
+  .doc-inline-edit .asset-actions { align-items: center; }
+  .doc-keys { font-size: .82rem; }
+  @media (hover: none) { .doc-keys { display: none; } }
+  .doc-hint { margin: -4px 0 10px; font-size: .88rem; }
+  .doc-hint .on-touch { display: none; }
+  @media (hover: none) { .doc-hint .on-touch { display: inline; } .doc-hint .on-hover { display: none; } }
+  /* A question with a box to answer in: `?? Question` in the document. */
+  .doc-question { margin: 0 0 14px; max-width: 46rem; }
+  .doc-question > label { display: block; font-weight: 600; margin: 0 0 6px; }
+  .doc-question textarea { width: 100%; min-height: 2.8em; field-sizing: content; resize: vertical; }
+  .doc-saved { display: block; min-height: 1.2em; font-size: .82rem; }
+  /* The format buttons over an editing box. */
+  .doc-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 8px; }
+  .doc-tools-group { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .doc-tools button { padding: 6px 10px; font-size: .88rem; border-radius: 8px; }
+  .doc-tools [data-tool="bold"] { font-weight: 700; }
+  .doc-tools [data-tool="italic"] { font-style: italic; }
+  /* What can be typed, one tip to a line, folded away until asked for. */
+  .doc-tips { margin: 0 0 8px; }
+  .doc-tips summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+  .doc-tips dl { display: grid; gap: 4px; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .doc-tips dl > div { display: grid; grid-template-columns: minmax(11rem, max-content) 1fr; gap: 12px; align-items: baseline; }
+  .doc-tips dt, .doc-tips dd { margin: 0; }
+  .doc-tips code { font-size: .86rem; }
+  .doc-tips dd { color: var(--muted); font-size: .9rem; }
+  @media (max-width: 480px) { .doc-tips dl > div { grid-template-columns: 1fr; gap: 0; margin-bottom: 4px; } }
   .asset-add .doc-file { display: inline-block; font-weight: 400; margin: 0; }
   .doc-file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
   /* Files dragged over the shared documents card: the whole card is the target. */

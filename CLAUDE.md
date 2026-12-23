@@ -81,7 +81,10 @@ under `docs/research/` and `docs/hosting.md`.
   document is a draft only Daniel sees until he shares it; only he adds, names, shares or removes one.
   `public/intake/markdown.js` renders it and finds its checklist lines, for the page and the server
   both, so they agree on which line is which; everything typed is escaped. Every change names the
-  version it was made to, and the words an edit replaces are kept (`project_doc_versions`). A
+  version it was made to, and the words an edit replaces are kept (`project_doc_versions`). Each
+  line has a pencil that edits just that line in place, the editors have format buttons, and
+  `?? A question` is our own line: it draws a box to answer in, and the answer is kept under it as
+  `>> ` lines (2026-12-23). A
   document's text lives only in the database: this repo is public, so never commit one.
   Routes: `functions/api/client/documents/`, `functions/api/admin/projects/[id]/documents/`.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):

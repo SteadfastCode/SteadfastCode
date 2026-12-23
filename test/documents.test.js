@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { renderMarkdown, tasksIn, tickTask } from '../public/intake/markdown.js';
+import { renderMarkdown, tasksIn, tickTask, questionsIn, answerQuestion } from '../public/intake/markdown.js';
 import { listDocuments, NOT_READY } from '../server/documents.js';
 import { onRequestPost as start } from '../functions/api/admin/projects/[id]/documents/index.js';
 import { onRequestGet as adminRead, onRequestPatch as adminChange, onRequestDelete as adminRemove } from '../functions/api/admin/projects/[id]/documents/[doc].js';
@@ -66,11 +66,12 @@ test('nothing typed into a document can become markup or a script link', () => {
     '<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '- [ ] <b onclick=alert(1)>x</b>', '| <i>a</i> |\n| --- |\n| <svg onload=alert(1)> |',
     '[x](javascript:alert(1))', '[x](data:text/html,hi)', '[x](https://example.com/"onmouseover="alert(1))', '[<b>x</b>](https://example.com)',
     '```\n</pre><script>alert(1)</script>\n```', '# <script>', '\u00000\u0000 `code`', 'https://example.com/"onclick="x',
+    '?? <script>alert(1)</script>', '?? Name?\n>> </textarea><script>alert(1)</script>', '?? "onfocus="alert(1)',
   ]) {
-    const html = renderMarkdown(attack);
+    const html = renderMarkdown(attack, { canTick: true, editable: true });
     const tags = [...html.matchAll(/<\/?([a-z0-9]+)([^>]*)>/gi)];
     for (const [tag, name, attributes] of tags) {
-      assert.match(name, /^(p|h3|ul|li|label|input|span|div|table|thead|tbody|tr|th|td|pre|code|a)$/, `${attack} made ${tag}`);
+      assert.match(name, /^(p|h3|ul|li|label|input|textarea|button|svg|path|span|div|table|thead|tbody|tr|th|td|pre|code|a)$/, `${attack} made ${tag}`);
       assert.doesNotMatch(attributes, /\son\w+=/i, `${attack} made ${tag}`);
       if (name === 'a' && attributes) assert.match(attributes, /^ href="https:\/\/[^"]*" target="_blank" rel="noopener noreferrer"$/, attack);
     }
@@ -85,6 +86,31 @@ test('the page and the server count the same checklist lines, whatever is around
   assert.deepEqual(boxes.sort((a, b) => a[0] - b[0]), tasks.map((task, index) => [index, task.done]));
   assert.match(renderMarkdown('- [ ] A'), / disabled>/);
   assert.doesNotMatch(renderMarkdown('- [ ] A', { canTick: true }), /disabled/);
+});
+
+test('a question line draws an answer box, and its answer is the >> lines under it', () => {
+  const body = '?? Store name?\n>> Pat’s\n>>\n>> Plumbing\n\n```\n?? not a question\n```\nSome words\n?? Second?\n- item';
+  const questions = questionsIn(body);
+  assert.deepEqual(questions.map((one) => [one.text, one.answer, one.line, one.end]), [['Store name?', 'Pat’s\n\nPlumbing', 0, 3], ['Second?', '', 9, 9]]);
+  const html = renderMarkdown(body, { canTick: true });
+  assert.match(html, /<label for="doc-q0">Store name\?<\/label><textarea id="doc-q0" data-question="0"[^>]*>Pat’s\n\nPlumbing<\/textarea>/);
+  assert.match(html, /<p>Some words<\/p>/, 'a question ends the paragraph above it');
+  assert.match(html, /data-question="1"/);
+  assert.match(renderMarkdown('?? A'), / disabled>/, 'read-only where nothing can be ticked');
+
+  assert.equal(answerQuestion(body, { index: 1, text: 'Second?', answer: 'Yes\r\n\nreally  ' }), body.replace('?? Second?', '?? Second?\n>> Yes\n>>\n>> really'));
+  assert.equal(answerQuestion(body, { index: 0, text: 'Store name?', answer: '' }), body.replace('\n>> Pat’s\n>>\n>> Plumbing', ''));
+  assert.equal(answerQuestion(`?? New\n${body}`, { index: 0, text: 'Store name?', answer: 'X' }), `?? New\n${body}`.replace('>> Pat’s\n>>\n>> Plumbing', '>> X'), 'finds a question that moved');
+  assert.equal(answerQuestion(body, { index: 0, text: 'Gone?', answer: 'X' }), null);
+  assert.equal(answerQuestion('  ?? Indented\n- x', { index: 0, text: 'Indented', answer: 'a' }), '  ?? Indented\n  >> a\n- x');
+});
+
+test('an editable page marks each block and list item with the lines it came from', () => {
+  const html = renderMarkdown('# Top\n\nOne\ntwo\n\n- a\n  more\n  - [ ] b\n\n?? Q\n>> A', { editable: true });
+  const marks = [...html.matchAll(/data-lines="(\d+-\d+)"/g)].map((mark) => mark[1]);
+  assert.deepEqual(marks, ['0-0', '2-3', '5-6', '7-7', '9-10']);
+  assert.equal([...html.matchAll(/class="doc-pencil" data-edit-lines/g)].length, 5);
+  assert.doesNotMatch(renderMarkdown('# Top\n- a'), /data-lines|doc-pencil/, 'not unless asked');
 });
 
 test('a tick changes one mark and nothing else, and finds a line that has moved', () => {
@@ -170,6 +196,22 @@ test('an edit over somebody else’s is refused, a tick isn’t, and the replace
   assert.equal(back.document.body, tick.document.body);
   assert.equal(back.versions.length, 3, 'the emptied one is kept too');
   assert.equal((await call.admin(id, { restore: 999 })).status, 404);
+});
+
+test('either side answers a question; an answer replacing earlier words keeps them', async () => {
+  const store = d1();
+  const call = sides(store);
+  const { id } = await call.start({ title: 'Questions', body: '?? Store name?\n\n?? Hours?' });
+  await call.admin(id, { shared: true });
+  const first = await call.client(id, { answer: { index: 0, text: 'Store name?', answer: 'Pat’s Plumbing' } });
+  assert.equal(first.document.body, '?? Store name?\n>> Pat’s Plumbing\n\n?? Hours?');
+  assert.equal(first.document.updatedBy, 'Sam');
+  assert.equal((await call.adminRead(id)).versions.length, 0, 'a first answer replaces nothing');
+  const again = await call.admin(id, { answer: { index: 0, text: 'Store name?', answer: 'Pat Plumbing' } });
+  assert.match(again.document.body, />> Pat Plumbing\n/);
+  assert.equal(again.versions.length, 1, 'the earlier answer is kept');
+  assert.equal((await call.client(id, { answer: { index: 5, text: 'Gone?', answer: 'x' } })).status, 409);
+  assert.equal((await call.client(id, { answer: { index: 1, text: 'Hours?', answer: 'x'.repeat(60_001) } })).status, 400);
 });
 
 test('two changes landing together both survive', async () => {

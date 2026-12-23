@@ -9,8 +9,12 @@
 // Every change names the version it was made to. A tick finds its line again if the document has
 // moved on; an edit to words somebody else has changed since is refused, and the page asks which to
 // keep. The words an edit replaces are kept in project_doc_versions.
+//
+// A question line (`?? …`, public/intake/markdown.js) is answered in a box on the page; the answer
+// is written into the body under it, finding its question again the way a tick finds its line. An
+// answer that replaces earlier words keeps them as a version, like an edit.
 
-import { tasksIn, tickTask } from '../public/intake/markdown.js';
+import { tasksIn, tickTask, questionsIn, answerQuestion } from '../public/intake/markdown.js';
 import { logEdit, logEvent } from './view.js';
 import { notifyDaniel, projectUrl } from './notify.js';
 
@@ -119,20 +123,47 @@ async function saveWords(env, row, { title, body }, who) {
   return written.meta.changes > 0;
 }
 
-/** Ticks one line, trying again on the newest copy when another change lands in between. */
-async function saveTick(env, projectId, row, tick, side, who) {
-  const wanted = { index: Number(tick.index), text: String(tick.text ?? ''), done: tick.done === true };
+/**
+ * One line's change (a tick or an answer), tried again on the newest copy when another change
+ * lands in between. `apply` gives the new body or null when its line is gone; `keepOld` says
+ * whether the words it replaces are kept as a version.
+ */
+async function saveLineChange(env, projectId, row, { apply, keepOld = () => false }, side, who) {
   let current = row;
   for (let attempt = 0; attempt < 4 && current; attempt++) {
-    const body = tickTask(current.body, wanted);
+    const body = apply(current.body);
     if (body === null) return refuse('That line has changed. Here’s the newest version.', 409);
     if (body === current.body) return { row: current, changed: false };
-    const written = await env.INTAKE.prepare('UPDATE project_docs SET body = ?, tasks_done = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?')
-      .bind(body, count(body).done, new Date().toISOString(), who, current.id, current.version).run();
+    if (body.length > MAX_BODY) return refuse(`That would make the document too long. Keep it under ${MAX_BODY.toLocaleString('en-US')} characters.`);
+    const update = env.INTAKE.prepare('UPDATE project_docs SET body = ?, tasks_done = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?')
+      .bind(body, count(body).done, new Date().toISOString(), who, current.id, current.version);
+    let written;
+    if (keepOld(current.body)) {
+      const keep = env.INTAKE.prepare('INSERT INTO project_doc_versions (doc_id, version, title, body, updated_at, updated_by) SELECT id, version, title, body, updated_at, updated_by FROM project_docs WHERE id = ? AND version = ?').bind(current.id, current.version);
+      [, written] = await env.INTAKE.batch([keep, update]);
+    } else {
+      written = await update.run();
+    }
     if (written.meta.changes) return { row: current, changed: true };
     current = await findRow(env, projectId, row.id, side);
   }
   return refuse(CHANGED, 409);
+}
+
+function saveTick(env, projectId, row, tick, side, who) {
+  const wanted = { index: Number(tick.index), text: String(tick.text ?? ''), done: tick.done === true };
+  return saveLineChange(env, projectId, row, { apply: (body) => tickTask(body, wanted) }, side, who);
+}
+
+function saveAnswer(env, projectId, row, answer, side, who) {
+  const wanted = { index: Number(answer.index), text: String(answer.text ?? ''), answer: String(answer.answer ?? '').replace(/\u0000/g, '') };
+  // Earlier words are kept when an answer replaces them; a first answer to a blank box isn't.
+  const keepOld = (body) => {
+    const questions = questionsIn(body);
+    const asked = questions[wanted.index]?.text === wanted.text ? questions[wanted.index] : questions.find((one) => one.text === wanted.text);
+    return !!asked?.answer.trim();
+  };
+  return saveLineChange(env, projectId, row, { apply: (body) => answerQuestion(body, wanted), keepOld }, side, who);
 }
 
 /** Tells Daniel a client changed a document: the first change, then quiet about that one for an hour. */
@@ -149,6 +180,7 @@ async function tellDaniel(env, project, title, who) {
 /**
  * One change from either side. `side` is 'daniel' or 'client', and `who` the name it's signed with.
  *   { tick: { index, text, done } }   tick or untick a line
+ *   { answer: { index, text, answer } }   write the answer under a question line
  *   { body, version }                 new words, over the version they were written on
  *   { title } with those, { shared: true | false }, { restore: version }   Daniel's only
  * Returns the document as readDocument does, or { error, status }.
@@ -163,6 +195,10 @@ export async function changeDocument(env, project, documentId, input, { side, wh
     const ticked = await saveTick(env, project.id, row, input.tick, side, who);
     if (ticked.error) return ticked;
     changed = ticked.changed;
+  } else if (input?.answer && typeof input.answer === 'object') {
+    const answered = await saveAnswer(env, project.id, row, input.answer, side, who);
+    if (answered.error) return answered;
+    changed = answered.changed;
   } else if (daniel && typeof input?.shared === 'boolean') {
     await env.INTAKE.prepare('UPDATE project_docs SET shared_at = ? WHERE id = ?').bind(input.shared ? row.shared_at ?? new Date().toISOString() : null, row.id).run();
     if (input.shared && !row.shared_at) await logEvent(env, project.id, 'daniel', `Daniel shared “${row.title}”`).catch(() => {});

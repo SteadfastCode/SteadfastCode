@@ -7,7 +7,7 @@
 // side's changes every 2 seconds. A field someone is typing in is never overwritten under them;
 // the other screen shows "<name> is editing" on it instead.
 
-import { renderMarkdown, tasksIn } from './markdown.js';
+import { renderMarkdown, tasksIn, questionsIn } from './markdown.js';
 
 const POLL_MS = 2000;
 // The stages the build service reports (steadfast-ai scripts/client-builds.mjs, build_step 1–8).
@@ -3001,8 +3001,10 @@ export async function mountProject(o) {
   let openDocument = null; // { document, versions } as the server last sent it
   let docEditing = null; // { title, body, version, problem, conflict } while the words are being edited
   let docSaid = ''; // the line under the popup's title
-  let docTicks = Promise.resolve(); // ticks go one at a time, in the order they were made
+  let docLineEditing = null; // { first, last, original, text, problem } while one part is edited in place
+  let docTicks = Promise.resolve(); // ticks and answers go one at a time, in the order they were made
   let docTicksWaiting = 0;
+  const docAnswerTimers = new Map(); // question index → the pause after typing before it's saved
   let docLoading = false;
   let docsRemoving = null; // the id Daniel asked to remove, until he confirms on the row
 
@@ -3018,6 +3020,7 @@ export async function mountProject(o) {
     return { title, body };
   }
   function documentUnsaved() {
+    if (docLineEditing && docLineEditing.text !== docLineEditing.original) return true;
     const typed = typedDocument();
     return !!typed && (typed.body !== docEditing.savedBody || typed.title !== docEditing.savedTitle);
   }
@@ -3188,10 +3191,17 @@ export async function mountProject(o) {
       document.body.appendChild(docDialog);
       docDialog.addEventListener('click', (event) => { if (event.target === docDialog && mayLeaveDocument()) docDialog.close(); });
       docDialog.addEventListener('cancel', (event) => { if (!mayLeaveDocument()) event.preventDefault(); });
-      docDialog.addEventListener('close', () => { openDocument = null; docEditing = null; });
+      docDialog.addEventListener('close', () => {
+        // An answer still waiting out its pause is saved now, not dropped with the popup.
+        docDialog.querySelectorAll('[data-question]').forEach((box) => { if (docAnswerTimers.has(Number(box.dataset.question))) box.dispatchEvent(new Event('change')); });
+        openDocument = null;
+        docEditing = null;
+        docLineEditing = null;
+      });
     }
     docSaid = '';
     docEditing = edit ? editOf(openDocument.document) : null;
+    docLineEditing = null;
     paintDocument();
     if (!docDialog.open) docDialog.showModal();
     docDialog.scrollTop = 0;
@@ -3210,11 +3220,12 @@ export async function mountProject(o) {
       if (!documentUnsaved()) docDialog.close();
       return;
     }
-    if (docEditing || listed.version <= version) return;
+    // Someone typing an answer or editing one part keeps the page they're typing on.
+    if (docEditing || docLineEditing || docAnswerTimers.size || listed.version <= version) return;
     docLoading = true;
     try {
       const newer = await api(documentPath(id));
-      if (openDocument?.document.id === id && !docEditing && !docTicksWaiting) {
+      if (openDocument?.document.id === id && !docEditing && !docLineEditing && !docAnswerTimers.size && !docTicksWaiting) {
         openDocument = newer;
         paintDocument();
       }
@@ -3232,7 +3243,8 @@ export async function mountProject(o) {
         <div class="doc-buttons">${viewingAsClient ? '' : '<button type="button" id="docedit">Edit</button>'} <button type="button" id="docdownload">Download</button> <button type="button" data-doc-close aria-label="Close">×</button></div></div>
       <p class="muted">${progressLine}</p>
       <p class="error" id="docnote" role="status">${esc(docSaid)}</p>
-      <div class="doc-body">${doc.body.trim() ? renderMarkdown(doc.body, { canTick: !viewingAsClient }) : empty}</div>
+      ${viewingAsClient || !doc.body.trim() ? '' : '<p class="muted doc-hint"><span class="on-hover">Point at a line and press the pencil at its right to change just that line.</span><span class="on-touch">Tap the pencil beside a line to change just that line.</span></p>'}
+      <div class="doc-body">${doc.body.trim() ? renderMarkdown(doc.body, { canTick: !viewingAsClient, editable: !viewingAsClient }) : empty}</div>
       ${earlier}`;
   }
 
@@ -3241,8 +3253,9 @@ export async function mountProject(o) {
     return `<div class="doc-head"><h2 id="doc-h">${admin ? 'Edit the document' : `Edit ${esc(openDocument.document.title)}`}</h2></div>
       ${admin ? `<label for="doctitle">Name</label><input type="text" id="doctitle" maxlength="120" value="${esc(title)}">` : ''}
       <label for="docbody">What it says</label>
-      <span class="help" id="dochelp"><code>## Heading</code> · <code>- [ ] Something to tick off</code> · <code>- A bullet</code> · <code>**bold**</code> · <code>[a link](https://…)</code></span>
-      <textarea id="docbody" aria-describedby="dochelp" spellcheck="true">${esc(body)}</textarea>
+      ${formatToolbarHtml()}
+      ${markdownTipsHtml()}
+      <textarea id="docbody" spellcheck="true">${esc(body)}</textarea>
       <p class="error" id="docnote" role="status">${esc(problem)}</p>
       <p class="asset-actions">${conflict
         ? '<button type="button" class="primary" id="docsavemine">Save mine over it</button> <button type="button" id="docseetheirs">Drop mine and see theirs</button>'
@@ -3253,12 +3266,25 @@ export async function mountProject(o) {
   function paintDocument() {
     if (!docDialog || !openDocument) return;
     const y = docDialog.scrollTop;
-    const focusedTask = docDialog.contains(document.activeElement) ? document.activeElement.dataset.task : undefined;
+    const focused = docDialog.contains(document.activeElement) ? document.activeElement : null;
+    const focusedTask = focused?.dataset.task;
+    // An answer box being typed in keeps what's typed and where the cursor is.
+    const typingAnswer = focused?.dataset.question !== undefined ? { index: focused.dataset.question, value: focused.value, from: focused.selectionStart, to: focused.selectionEnd } : null;
+    const tipsOpen = docDialog.querySelector('.doc-tips')?.open;
     const versionsOpen = docDialog.querySelector('.doc-versions')?.open;
     docDialog.innerHTML = `<div class="doc-in">${docEditing ? documentEditHtml() : documentReadHtml(openDocument)}</div>`;
     if (versionsOpen && docDialog.querySelector('.doc-versions')) docDialog.querySelector('.doc-versions').open = true;
+    if (tipsOpen && docDialog.querySelector('.doc-tips')) docDialog.querySelector('.doc-tips').open = true;
     if (docEditing) wireDocumentEdit(); else wireDocumentRead();
     if (focusedTask !== undefined) docDialog.querySelector(`[data-task="${focusedTask}"]`)?.focus({ preventScroll: true });
+    if (typingAnswer) {
+      const box = docDialog.querySelector(`[data-question="${typingAnswer.index}"]`);
+      if (box) {
+        box.value = typingAnswer.value;
+        box.focus({ preventScroll: true });
+        box.setSelectionRange(typingAnswer.from, typingAnswer.to);
+      }
+    }
     docDialog.scrollTop = y;
   }
 
@@ -3275,7 +3301,9 @@ export async function mountProject(o) {
     docDialog.querySelector('[data-doc-close]').onclick = () => docDialog.close();
     const edit = docDialog.querySelector('#docedit');
     if (edit) edit.onclick = async () => {
-      // Whatever was just ticked is part of what's edited.
+      if (docLineEditing && docLineEditing.text !== docLineEditing.original && !confirm('Drop the change you’re making to that line?')) return;
+      docLineEditing = null;
+      // Whatever was just ticked or answered is part of what's edited.
       await docTicks;
       if (!openDocument) return;
       docEditing = editOf(openDocument.document);
@@ -3295,9 +3323,11 @@ export async function mountProject(o) {
       box.onchange = () => {
         const index = Number(box.dataset.task);
         box.closest('.doc-task').classList.toggle('done', box.checked);
-        sendTick(doc.id, { index, text: tasks[index].text, done: box.checked });
+        sendTick(doc.id, { tick: { index, text: tasks[index].text, done: box.checked } });
       };
     });
+    wireAnswers(doc);
+    wirePencils();
     docDialog.querySelectorAll('[data-doc-restore]').forEach((button) => {
       button.onclick = async () => {
         button.disabled = true;
@@ -3310,13 +3340,260 @@ export async function mountProject(o) {
     });
   }
 
-  /** The box is already ticked on the screen; the page is redrawn once every waiting tick is saved. */
-  function sendTick(id, tick) {
+  /** Answer boxes save a moment after typing stops, and again when the box is left. */
+  function wireAnswers(doc) {
+    const questions = questionsIn(doc.body);
+    docDialog.querySelectorAll('[data-question]').forEach((box) => {
+      const index = Number(box.dataset.question);
+      const said = docDialog.querySelector(`[data-question-said="${index}"]`);
+      const save = () => {
+        clearTimeout(docAnswerTimers.get(index));
+        docAnswerTimers.delete(index);
+        const question = questions[index];
+        if (!question || box.value.replace(/\s+$/, '') === question.answer) return;
+        question.answer = box.value.replace(/\s+$/, '');
+        if (said) said.textContent = 'Saving…';
+        sendTick(doc.id, { answer: { index, text: question.text, answer: box.value } }, () => {
+          const now = docDialog?.querySelector(`[data-question-said="${index}"]`);
+          if (now) now.textContent = 'Saved';
+        });
+      };
+      box.oninput = () => {
+        if (said) said.textContent = '';
+        clearTimeout(docAnswerTimers.get(index));
+        docAnswerTimers.set(index, setTimeout(save, 1500));
+      };
+      box.onchange = save;
+    });
+  }
+
+  /** Each part's pencil opens just its own lines to edit, in place. */
+  function wirePencils() {
+    docDialog.querySelectorAll('[data-edit-lines]').forEach((button) => {
+      button.onclick = async () => {
+        if (docLineEditing && docLineEditing.text !== docLineEditing.original && !confirm('Drop the change you’re making to the other line?')) return;
+        await docTicks;
+        if (!openDocument) return;
+        const [first, last] = button.dataset.editLines.split('-').map(Number);
+        const original = docLines(openDocument.document.body).slice(first, last + 1).join('\n');
+        docLineEditing = { first, last, original, text: original, problem: '' };
+        paintDocument();
+      };
+    });
+    if (docLineEditing) openLineEditor();
+  }
+
+  const docLines = (body) => String(body).replace(/\r\n?/g, '\n').split('\n');
+
+  /** Swaps the part being edited for a box holding its own lines, with the format buttons over it. */
+  function openLineEditor() {
+    const { first, last, text, problem } = docLineEditing;
+    const part = docDialog.querySelector(`[data-lines="${first}-${last}"]`);
+    if (!part) {
+      docLineEditing = null;
+      return;
+    }
+    part.classList.add('doc-editing');
+    const editor = document.createElement('div');
+    editor.className = 'doc-inline-edit';
+    editor.innerHTML = `${formatToolbarHtml()}
+      <label class="sr" for="doclinetext">Edit this part</label>
+      <textarea id="doclinetext" spellcheck="true">${esc(text)}</textarea>
+      <p class="error" role="status">${esc(problem)}</p>
+      <p class="asset-actions"><button type="button" class="primary" data-line-save>Save</button> <button type="button" data-line-cancel>Cancel</button> <span class="muted doc-keys">Ctrl+Enter saves, Esc cancels</span></p>`;
+    // A list item keeps the items inside it on show; only its own words are swapped.
+    const inside = part.querySelector(':scope > ul, :scope > ol');
+    part.insertBefore(editor, inside);
+    const area = editor.querySelector('textarea');
+    wireFormatToolbar(editor, area);
+    const fit = () => {
+      area.style.height = 'auto';
+      area.style.height = `${area.scrollHeight + 2}px`;
+    };
+    area.oninput = () => {
+      docLineEditing.text = area.value;
+      fit();
+    };
+    // A redraw (someone ticks a box meanwhile) puts the cursor back where it was.
+    const remember = () => { docLineEditing.cursor = [area.selectionStart, area.selectionEnd]; };
+    area.addEventListener('keyup', remember);
+    area.addEventListener('pointerup', remember);
+    area.addEventListener('input', remember);
+    const cancel = () => {
+      if (docLineEditing.text !== docLineEditing.original && !confirm('Drop the change you’re making to this line?')) return;
+      docLineEditing = null;
+      paintDocument();
+    };
+    area.onkeydown = (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        saveLineEdit();
+      } else if (event.key === 'Escape') {
+        // Esc closes the one line, not the whole popup.
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    };
+    editor.querySelector('[data-line-save]').onclick = saveLineEdit;
+    editor.querySelector('[data-line-cancel]').onclick = cancel;
+    fit();
+    area.focus({ preventScroll: true });
+    const [from, to] = docLineEditing.cursor || [area.value.length, area.value.length];
+    area.setSelectionRange(from, to);
+  }
+
+  /**
+   * Puts the edited lines back into the whole document and saves it. If someone else saved in the
+   * meantime and this part still reads as it did, it goes into their version instead.
+   */
+  async function saveLineEdit() {
+    const editing = docLineEditing;
+    if (!editing || !openDocument) return;
+    const id = openDocument.document.id;
+    const splice = (body) => {
+      const lines = docLines(body);
+      if (lines.slice(editing.first, editing.last + 1).join('\n') !== editing.original) return null;
+      lines.splice(editing.first, editing.last - editing.first + 1, ...(editing.text === '' ? [] : docLines(editing.text)));
+      return lines.join('\n');
+    };
+    docDialog.querySelectorAll('.doc-inline-edit button').forEach((button) => { button.disabled = true; });
+    let current = openDocument.document;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const body = splice(current.body);
+      if (body === null) break;
+      try {
+        await sendDocument(id, { body, version: current.version });
+        if (docLineEditing === editing) docLineEditing = null;
+        paintDocument();
+        paintDocuments();
+        return;
+      } catch (error) {
+        const newest = await api(documentPath(id)).catch(() => null);
+        if (!newest || newest.document.version === current.version) {
+          editing.problem = `Not saved: ${error.message}`;
+          paintDocument();
+          return;
+        }
+        current = newest.document;
+      }
+    }
+    // Their change touched this very part: keep the typing on screen so it can be copied.
+    editing.problem = 'Someone changed this part while you were editing. Yours isn’t saved: copy it, press Cancel to see theirs, then edit again.';
+    paintDocument();
+  }
+
+  // ---- format buttons, for the whole-document editor and the one-line editor alike ----
+  const LINE_TOOLS = {
+    heading: { label: 'Heading', has: /^#{1,6}\s/, add: () => '## ' },
+    bullet: { label: '• Bullet', has: /^\s*[-*+]\s+(?!\[[ xX]\]\s)/, add: () => '- ' },
+    task: { label: '☐ Checkbox', has: /^\s*(?:[-*+]|\d{1,9}[.)])\s+\[[ xX]\]\s/, add: () => '- [ ] ' },
+    numbered: { label: '1. Numbered', has: /^\s*\d{1,9}[.)]\s+(?!\[[ xX]\]\s)/, add: (n) => `${n}. ` },
+    question: { label: '? Question', has: /^\s*\?\?\s/, add: () => '?? ' },
+  };
+  const WRAP_TOOLS = {
+    bold: { label: 'Bold', before: '**', after: '**', filler: 'bold words' },
+    italic: { label: 'Italic', before: '*', after: '*', filler: 'slanted words' },
+    link: { label: 'Link', before: '[', after: '](https://)', filler: 'the words to click' },
+  };
+  // Whatever a line already starts with (a heading's marks, a bullet, a checkbox, a question).
+  const LINE_START = /^(\s*)(?:#{1,6}\s+|\?\?\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?)?/;
+
+  function formatToolbarHtml() {
+    const button = (tool, { label }, title) => `<button type="button" data-tool="${tool}" title="${esc(title)}">${esc(label)}</button>`;
+    const lineTitles = { heading: 'Make the line a heading', bullet: 'Make the lines bullets', task: 'Make the lines checkboxes to tick off', numbered: 'Number the lines', question: 'Make the line a question with a box to answer in' };
+    const wrapTitles = { bold: 'Bold the selected words', italic: 'Slant the selected words', link: 'Link the selected words' };
+    return `<div class="doc-tools" role="toolbar" aria-label="Format">
+      <span class="doc-tools-group">${Object.entries(LINE_TOOLS).map(([tool, spec]) => button(tool, spec, lineTitles[tool])).join('')}</span>
+      <span class="doc-tools-group">${Object.entries(WRAP_TOOLS).map(([tool, spec]) => button(tool, spec, wrapTitles[tool])).join('')}</span>
+    </div>`;
+  }
+
+  function markdownTipsHtml() {
+    const tips = [
+      ['## Heading', 'a heading'],
+      ['- A bullet', 'a bullet point'],
+      ['- [ ] Something to do', 'a checkbox to tick off'],
+      ['1. First step', 'a numbered step'],
+      ['?? A question', 'a box to type the answer in'],
+      ['**bold**', 'bold words'],
+      ['*slanted*', 'slanted words'],
+      ['[words](https://…)', 'a link'],
+    ];
+    return `<details class="doc-tips"><summary>What you can type</summary>
+      <dl>${tips.map(([typed, makes]) => `<div><dt><code>${esc(typed)}</code></dt><dd>${esc(makes)}</dd></div>`).join('')}</dl>
+    </details>`;
+  }
+
+  /** Replaces part of a box's text so Ctrl+Z still undoes it, then selects what's given. */
+  function replaceInBox(area, from, to, text, selectFrom, selectTo) {
+    area.focus();
+    area.setSelectionRange(from, to);
+    if (!document.execCommand('insertText', false, text)) area.setRangeText(text, from, to, 'end');
+    area.setSelectionRange(selectFrom, selectTo);
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function applyLineTool(area, tool) {
+    const { value, selectionStart, selectionEnd } = area;
+    const from = value.lastIndexOf('\n', selectionStart - 1) + 1;
+    // A selection ending just after a line break doesn't take in the next line.
+    const endAt = selectionEnd > selectionStart && value[selectionEnd - 1] === '\n' ? selectionEnd - 1 : selectionEnd;
+    const lineEnd = value.indexOf('\n', endAt);
+    const to = lineEnd === -1 ? value.length : lineEnd;
+    const lines = value.slice(from, to).split('\n');
+    const spec = LINE_TOOLS[tool];
+    const written = lines.filter((line) => line.trim());
+    // Pressing it on lines that already are that kind takes it off again.
+    const already = written.length > 0 && written.every((line) => spec.has.test(line));
+    let number = 0;
+    const changed = lines.map((line) => {
+      if (!line.trim() && lines.length > 1) return line;
+      const [start, indent] = line.match(LINE_START);
+      const words = line.slice(start.length);
+      if (already) return indent + words;
+      number += 1;
+      return (tool === 'heading' ? '' : indent) + spec.add(number) + words;
+    }).join('\n');
+    const single = lines.length === 1;
+    replaceInBox(area, from, to, changed, single ? from + changed.length : from, from + changed.length);
+  }
+
+  function applyWrapTool(area, tool) {
+    const { value, selectionStart, selectionEnd } = area;
+    const { before, after, filler } = WRAP_TOOLS[tool];
+    const chosen = value.slice(selectionStart, selectionEnd) || filler;
+    const text = before + chosen + after;
+    // A link selects its address to type over; the others select the words.
+    const selectFrom = tool === 'link' ? selectionStart + before.length + chosen.length + 2 : selectionStart + before.length;
+    const selectTo = tool === 'link' ? selectFrom + 'https://'.length : selectFrom + chosen.length;
+    replaceInBox(area, selectionStart, selectionEnd, text, selectFrom, selectTo);
+  }
+
+  function wireFormatToolbar(container, area) {
+    container.querySelectorAll('[data-tool]').forEach((button) => {
+      // Pressing a button mustn't take the cursor out of the box first.
+      button.onpointerdown = (event) => event.preventDefault();
+      button.onclick = () => {
+        const tool = button.dataset.tool;
+        if (LINE_TOOLS[tool]) applyLineTool(area, tool);
+        else applyWrapTool(area, tool);
+      };
+    });
+  }
+
+  /**
+   * A tick or an answer. It's already on the screen; the page is redrawn once every waiting one is
+   * saved, and `saved` runs after that, so what it shows isn't drawn over.
+   */
+  function sendTick(id, change, saved) {
     docTicksWaiting += 1;
     docTicks = docTicks.then(async () => {
+      let worked = false;
       try {
-        await sendDocument(id, { tick });
+        await sendDocument(id, change);
         docSaid = '';
+        worked = true;
       } catch (error) {
         docSaid = `Not saved: ${error.message}`;
         // Show what's really there, so a box is never left looking ticked when it isn't.
@@ -3326,6 +3603,7 @@ export async function mountProject(o) {
       docTicksWaiting -= 1;
       if (!docTicksWaiting && !docEditing) paintDocument();
       paintDocuments();
+      if (worked) saved?.();
     });
   }
 
@@ -3358,6 +3636,7 @@ export async function mountProject(o) {
       }
       if (openDocument) leaveEditing();
     };
+    wireFormatToolbar(docDialog.querySelector('.doc-in'), docDialog.querySelector('#docbody'));
     on('#docsave', () => save(docEditing.version));
     on('#docsavemine', () => save(openDocument.document.version));
     on('#docseetheirs', leaveEditing);

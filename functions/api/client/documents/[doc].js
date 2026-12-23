@@ -1,5 +1,6 @@
 // GET /api/client/documents/:doc: a document Daniel has shared on this project, with its body.
-// PATCH /api/client/documents/:doc: { tick } ticks a line, { body, version } saves new words
+// PATCH /api/client/documents/:doc: { tick } ticks a line, { answer } answers a question,
+// { body, version } saves new words
 // (server/documents.js). The list itself comes with the project.
 import { json } from '../_middleware.js';
 import { readDocument, changeDocument, listDocuments } from '../../../../server/documents.js';
