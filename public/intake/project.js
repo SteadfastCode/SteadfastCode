@@ -1327,7 +1327,10 @@ export async function mountProject(o) {
     if (!url) { labData = null; labKey = null; return; }
     if (!labData || labData.labUrl !== url) { if (!labBusy) loadLab(); if (!labData) { el.innerHTML = '<h2>Lab page</h2><p class="muted">Reading the lab…</p>'; return; } }
     const key = JSON.stringify(labData);
-    if (labKey === key && el.innerHTML) return;
+    // A fresh card already holds its grip and paint can, so "has HTML" can't mean "is drawn": a
+    // card render() just made has no data-drawn yet (the Client tab came back with an empty card).
+    if (labKey === key && el.dataset.drawn) return;
+    el.dataset.drawn = '1';
     labKey = key;
     const base = url.replace(/\/+$/, '');
     const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
@@ -1611,6 +1614,18 @@ export async function mountProject(o) {
   // It runs again whenever a card changes size, the cards are redrawn, the window is resized or
   // the layout is switched. The contract tab has its own two-part layout and is left alone.
   const MASONRY_ROW = 2;
+  // How each of Daniel's tabs uses a wide screen (2026-12-23, Daniel: "figure out which ones would
+  // work better with more width, maybe as an aside, sticky"). A wide card is a row across the top,
+  // above the columns, laid out inside for the width (form.css, `.card.wide`). The aside is a
+  // column of its own on the right that stays in view while the rest scrolls. The other cards fill
+  // the columns as before, the lead card (the package on Intake) first. Below three columns there's
+  // no aside, and in one column nothing is wide.
+  const ADMIN_SHAPES = {
+    overview: { wide: ['status', 'launchcard'], aside: 'activity' },
+    intake: { wide: ['qmenu'], lead: 's-package' },
+    work: { wide: ['assets'], aside: 'requests' },
+    client: { wide: ['linkscard'] },
+  };
   const MASONRY_MIN = 420; // form.css: grid-template-columns: repeat(auto-fill, minmax(420px, 1fr))
   let masonryQueued = false;
 
@@ -1620,8 +1635,9 @@ export async function mountProject(o) {
     const on = wide && document.body.classList.contains('layout-grid') && !root.querySelector(':scope > .card.agreement');
     root.classList.toggle('masonry', on);
     const children = [...root.children];
+    stickyOffsets();
     if (!on) {
-      for (const child of children) { child.style.gridColumn = ''; child.style.gridRow = ''; }
+      for (const child of children) { child.style.gridColumn = ''; child.style.gridRow = ''; child.classList.remove('wide', 'aside'); }
       return;
     }
 
@@ -1633,8 +1649,9 @@ export async function mountProject(o) {
       const height = element.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
       return Math.max(1, Math.ceil(height / MASONRY_ROW));
     };
+    // A column is its index, 'all', or a grid-column value as it stands (a wide card's span).
     const place = (element, column, row, rows) => {
-      const gridColumn = column === 'all' ? '1 / -1' : String(column + 1);
+      const gridColumn = column === 'all' ? '1 / -1' : typeof column === 'string' ? column : String(column + 1);
       const gridRow = `${row} / span ${rows}`;
       if (element.style.gridColumn !== gridColumn) element.style.gridColumn = gridColumn;
       if (element.style.gridRow !== gridRow) element.style.gridRow = gridRow;
@@ -1643,8 +1660,13 @@ export async function mountProject(o) {
     // Full-width things first, in page order, stacked from the top.
     const isCard = (element) => element.classList.contains('card') && element.id !== 'care';
     let nextRow = 1;
+    // Daniel's tabs stay in view on a long tab: their place runs down the whole page (stretchToEnd),
+    // since a sticky grid item only sticks within its own place.
+    let tabsRow = 0;
+    const tabsNav = root.querySelector(':scope > #admintabs');
     for (const element of shown.filter((child) => !isCard(child))) {
       const rows = rowsFor(element);
+      if (element === tabsNav) tabsRow = nextRow;
       place(element, 'all', nextRow, rows);
       nextRow += rows;
     }
@@ -1655,9 +1677,33 @@ export async function mountProject(o) {
     const box = getComputedStyle(root);
     const inner = root.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
     const gap = parseFloat(box.columnGap) || 0;
-    const columnCount = Math.max(1, Math.floor((inner + gap) / (MASONRY_MIN + gap)));
+    const pageColumns = Math.max(1, Math.floor((inner + gap) / (MASONRY_MIN + gap)));
+
+    // This tab's wide rows and aside (ADMIN_SHAPES); the columns below are what's left of the width.
+    const tabShape = (admin && ADMIN_SHAPES[tab]) || {};
+    const allCards = shown.filter(isCard);
+    const aside = pageColumns >= 3 ? allCards.find((card) => cardKey(card) === tabShape.aside) || null : null;
+    const wideCards = pageColumns >= 2 ? allCards.filter((card) => card !== aside && (tabShape.wide || []).includes(cardKey(card))) : [];
+    for (const card of children) {
+      card.classList.toggle('aside', card === aside);
+      card.classList.toggle('wide', wideCards.includes(card));
+    }
+    const columnCount = pageColumns - (aside ? 1 : 0);
+    const asideRow = nextRow;
+    for (const card of wideCards) {
+      const rows = rowsFor(card);
+      place(card, `1 / ${columnCount + 1}`, nextRow, rows);
+      nextRow += rows;
+    }
+
     const columnEnds = Array.from({ length: columnCount }, () => nextRow);
-    const cards = shown.filter(isCard);
+    const cards = allCards.filter((card) => card !== aside && !wideCards.includes(card));
+    // Once the columns are filled: the aside and the tabs run down to the bottom of the page.
+    const stretchToEnd = () => {
+      const end = Math.max(...columnEnds);
+      if (aside) place(aside, String(pageColumns), asideRow, Math.max(rowsFor(aside), end - asideRow));
+      if (tabsNav && tabsRow) place(tabsNav, 'all', tabsRow, Math.max(rowsFor(tabsNav), end - tabsRow));
+    };
     const before = new Map(cards.map((card) => [card, card.getBoundingClientRect()]));
 
     // While something is being dragged (a text box by its corner), nothing changes column: each
@@ -1673,6 +1719,7 @@ export async function mountProject(o) {
         masonryPlace.set(card, { column, row: columnEnds[column] });
         columnEnds[column] += rows;
       }
+      stretchToEnd();
       return;
     }
 
@@ -1692,11 +1739,13 @@ export async function mountProject(o) {
       }
       masonryColumns = columnCount;
       arrangedColumns = columnCount;
+      stretchToEnd();
       showMoves(before, []);
       return;
     }
 
-    const status = cards.find((card) => card.id === 'status');
+    // The status card, or this tab's lead card, heads the first column.
+    const status = cards.find((card) => cardKey(card) === (tabShape.lead || 'status'));
     const sizes = new Map(cards.map((card) => [card, rowsFor(card)]));
     const changedColumn = [];
     const known = columnCount === masonryColumns && cards.some((card) => masonryPlace.has(card));
@@ -1744,7 +1793,21 @@ export async function mountProject(o) {
       }
     });
     masonryColumns = columnCount;
+    stretchToEnd();
     showMoves(before, changedColumn);
+  }
+
+  /**
+   * Where sticky things stop, as CSS variables: the progress strip holds the very top while a build
+   * runs, Daniel's tabs stick under it, and a tab's aside under both.
+   */
+  function stickyOffsets() {
+    const tabsNav = root.querySelector(':scope > #admintabs');
+    const progressHeight = progress.hidden ? 0 : progress.offsetHeight;
+    const tabsHeight = tabsNav ? tabsNav.offsetHeight : 0;
+    const style = document.documentElement.style;
+    if (style.getPropertyValue('--progress-h') !== progressHeight + 'px') style.setProperty('--progress-h', progressHeight + 'px');
+    if (style.getPropertyValue('--admintabs-h') !== tabsHeight + 'px') style.setProperty('--admintabs-h', tabsHeight + 'px');
   }
 
   // How uneven the columns may get before a card moves: 360px, in grid rows. Below this the page
@@ -1805,6 +1868,8 @@ export async function mountProject(o) {
     new MutationObserver(watchCards).observe(root, { childList: true });
     new MutationObserver(queueMasonry).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     addEventListener('resize', queueMasonry);
+    // The progress strip comes and goes with a build; what sticks under it moves with it.
+    sizes.observe(progress);
     watchCards();
   }
 
@@ -1923,15 +1988,15 @@ export async function mountProject(o) {
   const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></g></svg>';
   let draggedCard = null;
   const cardKey = (el) => el.dataset.card || el.id;
-  // Daniel's page kept one order for all its cards before it had tabs (`cardOrder:admin`); a tab
-  // with no order of its own yet starts from that one, which only reorders the cards it knows.
+  // Daniel's page keeps an order per tab. The one it kept before it had tabs (`cardOrder:admin`) is
+  // not carried over: its columns were for the long page and left whole columns empty on a tab.
   const orderKey = () => `cardOrder:${admin ? 'admin:' + tab : 'client:' + tab}`;
   // Kept per side and tab: { order: [card keys], columns: how many columns the page had, col: { key:
   // column } }. A card's column only counts at that same number of columns; at another width the
   // cards fill in their order, each into the shortest column. (A plain list is the first version.)
   const savedArrangement = () => {
     try {
-      const v = JSON.parse(localStorage.getItem(orderKey()) || (admin && localStorage.getItem('cardOrder:admin')) || 'null');
+      const v = JSON.parse(localStorage.getItem(orderKey()) || 'null');
       if (Array.isArray(v)) return { order: v, columns: 0, col: {} };
       return v && Array.isArray(v.order) ? { columns: 0, col: {}, ...v } : null;
     } catch { return null; }
@@ -2025,7 +2090,7 @@ export async function mountProject(o) {
       reset.type = 'button';
       reset.id = 'cardreset';
       reset.textContent = 'Reset card order';
-      reset.onclick = () => { store(orderKey(), null); if (admin) store('cardOrder:admin', null); masonryColumns = 0; arrangedColumns = 0; render(); };
+      reset.onclick = () => { store(orderKey(), null); masonryColumns = 0; arrangedColumns = 0; render(); };
       tools.prepend(reset);
     }
     reset.hidden = !savedArrangement() || !movableCards().length;
