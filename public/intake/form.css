@@ -631,7 +631,7 @@
   .doc-tips { margin: 0 0 8px; }
   .doc-tips summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
   .doc-tips dl { display: grid; gap: 4px; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-  .doc-tips dl > div { display: grid; grid-template-columns: minmax(11rem, max-content) 1fr; gap: 12px; align-items: baseline; }
+  .doc-tips dl > div { display: grid; grid-template-columns: 14rem 1fr; gap: 28px; align-items: baseline; }
   .doc-tips dt, .doc-tips dd { margin: 0; }
   .doc-tips code { font-size: .86rem; }
   .doc-tips dd { color: var(--muted); font-size: .9rem; }
