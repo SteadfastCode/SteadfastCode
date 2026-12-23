@@ -73,3 +73,19 @@ test('the migration adds the columns the bell and the reminders use', () => {
   assert.match(sql, /ALTER TABLE notifications ADD COLUMN read_at TEXT/);
   assert.match(sql, /ALTER TABLE complaints ADD COLUMN reminded TEXT/);
 });
+
+// Daniel's project page in tabs (2026-12-23): every card is on one tab and only one, and every tab
+// has cards, so organizing the page never loses a card or leaves an empty tab.
+test('each card on the admin project page is on exactly one tab', () => {
+  const projectJs = fs.readFileSync('public/intake/project.js', 'utf8');
+  const tabIds = [...projectJs.match(/const ADMIN_TABS = \[(.*)\];/)[1].matchAll(/\['(\w+)', '[^']+'\]/g)].map((m) => m[1]);
+  assert.deepEqual(tabIds, ['overview', 'intake', 'work', 'client']);
+  const byTab = projectJs.match(/if \(admin\) return \(\{ (.*) \}\)\[tab\]/)[1];
+  const parts = Object.fromEntries([...byTab.matchAll(/(\w+): \{ ([^}]*) \}/g)].map((m) => [m[1], [...m[2].matchAll(/(\w+):/g)].map((k) => k[1])]));
+  assert.deepEqual(Object.keys(parts), tabIds);
+  const cards = Object.values(parts).flat();
+  assert.equal(new Set(cards).size, cards.length, 'a card is on two tabs');
+  for (const card of ['status', 'scope', 'launch', 'activity', 'visits', 'questions', 'fields', 'requests', 'assets', 'files', 'link', 'documents']) {
+    assert.ok(cards.includes(card), `${card} is on no tab`);
+  }
+});
