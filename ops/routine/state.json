@@ -4,10 +4,10 @@
     "SCS-009": {
       "order": 1,
       "title": "Merge cloud branch claude/project-thread-g06ceg: shared documents on a project (PR 16)",
-      "status": "pending",
-      "attempts": 0,
+      "status": "claimed",
+      "attempts": 1,
       "cluster": null,
-      "branch": null,
+      "branch": "routine/item/SCS-009",
       "dependsOn": [],
       "needsHuman": false,
       "proposed": false,
@@ -15,8 +15,8 @@
       "distribute": null,
       "coldReview": false,
       "notBefore": null,
-      "claimedAtUtc": null,
-      "runId": null,
+      "claimedAtUtc": "2026-12-23T04:24:25.960Z",
+      "runId": "2026-12-23T04:23:58.217Z",
       "lastFail": null
     },
     "SCS-006": {
