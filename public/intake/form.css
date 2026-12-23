@@ -548,3 +548,47 @@
   .visit-list { list-style: none; padding: 0; margin: 4px 0 12px; }
   .visit-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
   .visit-list li span { overflow-wrap: anywhere; }
+
+  /* ---- Shared documents (project.js, "shared documents") ---- */
+  /* A document opens in a popup as wide as reading needs, and fills a phone's screen. */
+  dialog.doc { width: min(56rem, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); overflow: auto; }
+  dialog.doc::backdrop { background: rgb(0 0 0 / .45); }
+  @media (max-width: 600px) { dialog.doc { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; } }
+  .doc-in { padding: 0 20px 24px; }
+  .doc-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: 0 -20px 10px; padding: 14px 20px 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .doc-head h2 { margin: 0; font-size: 1.3rem; overflow-wrap: anywhere; }
+  .doc-buttons { display: flex; gap: 6px; }
+  .doc-buttons button { padding: 6px 12px; }
+  .doc-in > .muted { margin: 0 0 12px; }
+  .doc-in .asset-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 600px) { .doc-head h2 { font-size: 1.12rem; } }
+  #docnote { margin: 6px 0; }
+  #docnote:empty { display: none; }
+  .doc-body { overflow-wrap: anywhere; }
+  .doc-body h3 { font-size: 1.15rem; margin: 26px 0 6px; }
+  .doc-body h4, .doc-body h5, .doc-body h6 { font-size: 1rem; margin: 18px 0 4px; }
+  .doc-body p { margin: 0 0 10px; max-width: 46rem; }
+  .doc-body ul, .doc-body ol { margin: 0 0 12px; padding-left: 1.5rem; }
+  .doc-body li { margin: 4px 0; max-width: 46rem; }
+  .doc-body ul:has(> .doc-task) { list-style: none; padding-left: 0; }
+  .doc-task ul, .doc-task ol { margin: 4px 0 4px 32px; }
+  /* The whole line is the checkbox's label, so it's an easy target on a phone. */
+  .doc-task > label { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 7px 0; font-weight: 400; cursor: pointer; }
+  .doc-task > label:has(:disabled) { cursor: default; }
+  .doc-task input { flex: none; margin: 1px 0 0; accent-color: var(--accent); }
+  .doc-task.done > label > span { color: var(--muted); text-decoration: line-through; }
+  .doc-table { overflow-x: auto; margin: 0 0 14px; }
+  .doc-table:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .doc-table table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+  .doc-table th, .doc-table td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; min-width: 7rem; overflow-wrap: break-word; }
+  .doc-table th { background: var(--hover); }
+  .doc-body blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  .doc-body pre { overflow-x: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .88rem; }
+  .doc-body hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+  .doc-versions { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .doc-versions summary { cursor: pointer; color: var(--muted); }
+  #docbody { min-height: 55dvh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; }
+  #dochelp { margin: 0 0 6px; line-height: 1.8; }
+  #dochelp code { white-space: nowrap; }
+  .asset-add .doc-file { display: inline-block; font-weight: 400; margin: 0; }
+  .doc-file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

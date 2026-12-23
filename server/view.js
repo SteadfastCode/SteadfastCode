@@ -14,6 +14,7 @@ import { careState } from './care.js';
 import { unreadFor } from './messages.js';
 import { visitsState, careRow, contractWantsCfAnalytics } from './visits.js';
 import { listPeople, peopleForDaniel, labUrlFor } from './people.js';
+import { listDocuments } from './documents.js';
 
 export const PRESENCE_SECONDS = 12;
 
@@ -91,6 +92,8 @@ export async function projectView(env, p, { mode, person = null }) {
     assets: await listAssets(env, p.id),
     // Change requests (2026-11-20, server/requests.js): the project's queue, and the client's own list.
     requests: await listRequests(env, p.id),
+    // Shared documents (2026-12-23, server/documents.js), without their bodies; the client's list has no drafts.
+    documents: await listDocuments(env, p.id, mode === 'admin' ? 'daniel' : 'client'),
     uploadsReady: !!env.UPLOADS,
     events: events.results,
     others: presence.results.map((r) => ({ who: r.who, name: r.name, field: r.field })),
