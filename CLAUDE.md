@@ -75,6 +75,15 @@ under `docs/research/` and `docs/hosting.md`.
   now (plain, on a repo, on an item), promote, demote, priority, ack, Retry, Run check and Run
   audit. The token sends only those typed commands, never free text or sessions. Rules in
   `server/routine.js`, the server call in `server/routine-api.js`. In the app it's under ☰ Settings.
+- **Shared documents** (2026-12-23, `server/documents.js`, `migrations/0034_project_docs.sql`): pages of
+  Markdown on a project that Daniel and the client's people both read, edit and tick off, like a
+  setup checklist. The card is on the project page in `/admin` and on the client's Documents tab. A
+  document is a draft only Daniel sees until he shares it; only he adds, names, shares or removes one.
+  `public/intake/markdown.js` renders it and finds its checklist lines, for the page and the server
+  both, so they agree on which line is which; everything typed is escaped. Every change names the
+  version it was made to, and the words an edit replaces are kept (`project_doc_versions`). A
+  document's text lives only in the database: this repo is public, so never commit one.
+  Routes: `functions/api/client/documents/`, `functions/api/admin/projects/[id]/documents/`.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):
   every admin page's header lists the `notifications` queue (`server/notify.js`) with an unread
   count; opening it marks them read. Complaint reminders (due today, then late) are queued when the

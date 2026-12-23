@@ -1,0 +1,192 @@
+// Shared documents (server/documents.js, public/intake/markdown.js): what Markdown turns into and
+// what it can't, that the server and the page agree on which checklist line is which, and the
+// routes against the real migration: drafts stay Daniel's, ticks and edits don't undo each other,
+// and the words an edit replaces are kept.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { renderMarkdown, tasksIn, tickTask } from '../public/intake/markdown.js';
+import { listDocuments, NOT_READY } from '../server/documents.js';
+import { onRequestPost as start } from '../functions/api/admin/projects/[id]/documents/index.js';
+import { onRequestGet as adminRead, onRequestPatch as adminChange, onRequestDelete as adminRemove } from '../functions/api/admin/projects/[id]/documents/[doc].js';
+import { onRequestGet as clientRead, onRequestPatch as clientChange } from '../functions/api/client/documents/[doc].js';
+
+const CHECKLIST = '## Store\n\n- [ ] Pick a plan\n- [x] Open the account\n- [ ] Add products';
+
+/** D1 over node:sqlite, with the real migration and the two tables a change also writes to. */
+function d1({ migrated = true } = {}) {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE projects (id TEXT PRIMARY KEY, answers TEXT)');
+  db.exec('CREATE TABLE project_events (id INTEGER PRIMARY KEY, project_id TEXT, at TEXT, who TEXT, what TEXT)');
+  db.exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY, at TEXT, kind TEXT, title TEXT, body TEXT, url TEXT)');
+  if (migrated) db.exec(fs.readFileSync(new URL('../migrations/0034_project_docs.sql', import.meta.url), 'utf8'));
+  const answers = JSON.stringify({ businessName: 'Pat Plumbing', contactName: 'Pat Smith' });
+  for (const id of ['p1', 'p2']) db.prepare('INSERT INTO projects (id, answers) VALUES (?, ?)').run(id, answers);
+  const statement = (sql, args = []) => ({
+    bind: (...more) => statement(sql, more),
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
+  });
+  const INTAKE = { prepare: (sql) => statement(sql), batch: async (all) => { const done = []; for (const one of all) done.push(await one.run()); return done; } };
+  return { db, env: { INTAKE }, answers };
+}
+
+/** The routes as each side calls them, for one database. */
+function sides({ env, answers }) {
+  const request = (body) => ({ json: async () => body });
+  const read = async (response) => ({ status: response.status, ...(await response.json()) });
+  const client = (project, person) => ({ project: { id: project, answers }, person });
+  return {
+    start: async (body, id = 'p1') => read(await start({ request: request(body), env, params: { id } })),
+    adminRead: async (doc, id = 'p1') => read(await adminRead({ env, params: { id, doc } })),
+    admin: async (doc, body, id = 'p1') => read(await adminChange({ request: request(body), env, params: { id, doc } })),
+    remove: async (doc, id = 'p1') => read(await adminRemove({ env, params: { id, doc } })),
+    clientRead: async (doc, id = 'p1') => read(await clientRead({ env, params: { doc }, data: client(id, null) })),
+    client: async (doc, body, { id = 'p1', person = { id: 'pe1', name: 'Sam' } } = {}) => read(await clientChange({ request: request(body), env, params: { doc }, data: client(id, person) })),
+  };
+}
+
+test('Markdown becomes headings, lists, tables, links and checkboxes', () => {
+  const html = renderMarkdown('# Top\n\nA **bold** word, *one* more and `a_b_c`.\nSame paragraph.\n\n- One\n  - Inside\n- Two\n\n3. Third\n4. Fourth\n\n| A | B |\n| --- | --- |\n| 1 | [site](https://example.com/a_b_c) |\n\n---\n\n> Said\n\n```\n- [ ] not a task\n```');
+  assert.match(html, /<h3>Top<\/h3>/, 'the document’s own name is the h2');
+  assert.match(html, /<p>A <strong>bold<\/strong> word, <em>one<\/em> more and <code>a_b_c<\/code>\. Same paragraph\.<\/p>/);
+  assert.match(html, /<ul><li>One<ul><li>Inside<\/li><\/ul><\/li><li>Two<\/li><\/ul>/);
+  assert.match(html, /<ol start="3"><li>Third<\/li><li>Fourth<\/li><\/ol>/);
+  assert.match(html, /<th>A<\/th><th>B<\/th>.*<td>1<\/td><td><a href="https:\/\/example\.com\/a_b_c" target="_blank" rel="noopener noreferrer">site<\/a><\/td>/);
+  assert.match(html, /<hr>/);
+  assert.match(html, /<blockquote><p>Said<\/p><\/blockquote>/);
+  assert.match(html, /<pre>- \[ \] not a task<\/pre>/);
+  assert.match(renderMarkdown('See https://example.com/x.'), /<a href="https:\/\/example\.com\/x"[^>]*>https:\/\/example\.com\/x<\/a>\./, 'the full stop isn’t part of the address');
+});
+
+test('nothing typed into a document can become markup or a script link', () => {
+  for (const attack of [
+    '<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '- [ ] <b onclick=alert(1)>x</b>', '| <i>a</i> |\n| --- |\n| <svg onload=alert(1)> |',
+    '[x](javascript:alert(1))', '[x](data:text/html,hi)', '[x](https://example.com/"onmouseover="alert(1))', '[<b>x</b>](https://example.com)',
+    '```\n</pre><script>alert(1)</script>\n```', '# <script>', '\u00000\u0000 `code`', 'https://example.com/"onclick="x',
+  ]) {
+    const html = renderMarkdown(attack);
+    const tags = [...html.matchAll(/<\/?([a-z0-9]+)([^>]*)>/gi)];
+    for (const [tag, name, attributes] of tags) {
+      assert.match(name, /^(p|h3|ul|li|label|input|span|div|table|thead|tbody|tr|th|td|pre|code|a)$/, `${attack} made ${tag}`);
+      assert.doesNotMatch(attributes, /\son\w+=/i, `${attack} made ${tag}`);
+      if (name === 'a' && attributes) assert.match(attributes, /^ href="https:\/\/[^"]*" target="_blank" rel="noopener noreferrer"$/, attack);
+    }
+  }
+});
+
+test('the page and the server count the same checklist lines, whatever is around them', () => {
+  const body = '- [ ] First\n  - [x] Inside | with a bar\n1. [ ] Numbered\n\n| a | b |\n| - | - |\n| 1 | 2 |\n- [ ] After a | table\n---\n```\n- [ ] in code\n```\n> - [ ] quoted\n\ntext\n* [X] Last';
+  const tasks = tasksIn(body);
+  assert.deepEqual(tasks.map((task) => [task.text, task.done]), [['First', false], ['Inside | with a bar', true], ['Numbered', false], ['After a | table', false], ['Last', true]]);
+  const boxes = [...renderMarkdown(body).matchAll(/data-task="(\d+)"( checked)?/g)].map((box) => [Number(box[1]), !!box[2]]);
+  assert.deepEqual(boxes.sort((a, b) => a[0] - b[0]), tasks.map((task, index) => [index, task.done]));
+  assert.match(renderMarkdown('- [ ] A'), / disabled>/);
+  assert.doesNotMatch(renderMarkdown('- [ ] A', { canTick: true }), /disabled/);
+});
+
+test('a tick changes one mark and nothing else, and finds a line that has moved', () => {
+  assert.equal(tickTask(CHECKLIST, { index: 0, text: 'Pick a plan', done: true }), CHECKLIST.replace('[ ] Pick', '[x] Pick'));
+  assert.equal(tickTask(CHECKLIST, { index: 1, text: 'Open the account', done: false }), CHECKLIST.replace('[x]', '[ ]'));
+  const moved = `- [ ] New first\n${CHECKLIST}`;
+  assert.equal(tickTask(moved, { index: 0, text: 'Pick a plan', done: true }), moved.replace('[ ] Pick', '[x] Pick'));
+  assert.equal(tickTask(CHECKLIST, { index: 0, text: 'Gone', done: true }), null);
+  assert.equal(tickTask('- [ ] Other\n- [ ] Same\n- [ ] Same', { index: 0, text: 'Same', done: true }), null, 'two alike: it doesn’t guess');
+  assert.equal(tickTask('- [ ] Costs $& and $1', { index: 0, text: 'Costs $& and $1', done: true }), '- [x] Costs $& and $1');
+});
+
+test('a document is a draft only Daniel sees until he shares it, and only its own project ever does', async () => {
+  const store = d1();
+  const call = sides(store);
+  assert.equal((await call.start({ title: ' ' })).status, 400);
+  assert.equal((await call.start({ title: 'Too long', body: 'x'.repeat(60_001) })).status, 400);
+  const { id, status, documents } = await call.start({ title: ' Store  setup ', body: CHECKLIST });
+  assert.equal(status, 201);
+  assert.deepEqual([documents[0].title, documents[0].tasks, documents[0].tasksDone, documents[0].shared], ['Store setup', 3, 1, false]);
+
+  assert.deepEqual(await listDocuments(store.env, 'p1', 'client'), []);
+  assert.equal((await call.clientRead(id)).status, 404);
+  assert.equal((await call.client(id, { tick: { index: 0, text: 'Pick a plan', done: true } })).status, 404);
+  await call.admin(id, { tick: { index: 0, text: 'Pick a plan', done: true } });
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM project_events').get().n, 0, 'work on a draft isn’t in the activity they see');
+
+  assert.equal((await call.admin(id, { shared: true })).document.shared, true);
+  assert.equal((await call.clientRead(id)).document.title, 'Store setup');
+  assert.equal((await call.clientRead(id)).versions, undefined, 'earlier versions are Daniel’s');
+  assert.equal((await call.clientRead(id, 'p2')).status, 404, 'another client');
+  assert.equal((await call.client(id, { body: 'x', version: 2 }, { id: 'p2' })).status, 404);
+  assert.equal((await call.adminRead(id, 'p2')).status, 404);
+
+  await call.admin(id, { shared: false });
+  assert.equal((await call.clientRead(id)).status, 404, 'no longer shared');
+  assert.deepEqual((await call.remove(id)).documents, []);
+  assert.equal((await call.adminRead(id)).status, 404);
+  assert.equal((await call.remove(id)).status, 404);
+});
+
+test('a client ticks and edits; sharing, naming, restoring and removing stay Daniel’s', async () => {
+  const store = d1();
+  const call = sides(store);
+  const { id } = await call.start({ title: 'Setup', body: CHECKLIST });
+  await call.admin(id, { shared: true });
+  const ticked = await call.client(id, { tick: { index: 0, text: 'Pick a plan', done: true } });
+  assert.deepEqual([ticked.document.tasksDone, ticked.document.updatedBy, ticked.documents[0].tasksDone], [2, 'Sam', 2]);
+  const edited = await call.client(id, { body: `${ticked.document.body}\n- [ ] Ours`, title: 'Renamed', version: ticked.document.version });
+  assert.deepEqual([edited.document.title, edited.document.tasks], ['Setup', 4]);
+  assert.equal((await call.client(id, { shared: false })).status, 400);
+  assert.equal((await call.client(id, { restore: 2 })).status, 400);
+  assert.equal((await call.client(id, null)).status, 400);
+  const shared = await call.client(id, { tick: { index: 3, text: 'Ours', done: true } }, { person: null });
+  assert.equal(shared.document.updatedBy, 'Pat', 'a shared link signs as the project’s contact');
+
+  assert.deepEqual(store.db.prepare('SELECT what FROM project_events ORDER BY id').all().map((event) => event.what), ['Daniel shared “Setup”', 'Sam updated “Setup”', 'Pat updated “Setup”']);
+  const told = store.db.prepare('SELECT * FROM notifications').all();
+  assert.equal(told.length, 1, 'one notification for a run of changes');
+  assert.equal(told[0].title, 'Pat Plumbing: “Setup” changed');
+});
+
+test('an edit over somebody else’s is refused, a tick isn’t, and the replaced words can be put back', async () => {
+  const store = d1();
+  const call = sides(store);
+  const { id } = await call.start({ title: 'Setup', body: CHECKLIST });
+  await call.admin(id, { shared: true });
+  const { document: opened } = await call.clientRead(id);
+  const daniels = await call.admin(id, { title: 'Store setup', body: `- [ ] Before all\n${CHECKLIST}`, version: opened.version });
+  assert.equal(daniels.document.title, 'Store setup');
+
+  const late = await call.client(id, { body: 'Mine', version: opened.version });
+  assert.equal(late.status, 409);
+  assert.equal((await call.clientRead(id)).document.body, daniels.document.body, 'nothing was overwritten');
+  const tick = await call.client(id, { tick: { index: 0, text: 'Pick a plan', done: true } });
+  assert.match(tick.document.body, /\[ \] Before all[\s\S]*\[x\] Pick a plan/, 'ticked on the old page, landed on the right line');
+  assert.equal((await call.client(id, { tick: { index: 9, text: 'Gone', done: true } })).status, 409);
+
+  await call.client(id, { body: '', version: tick.document.version });
+  const { versions } = await call.adminRead(id);
+  assert.deepEqual(versions.map((old) => old.by), ['Sam', 'Daniel'], 'one for each edit, newest first; ticks add none');
+  const back = await call.admin(id, { restore: versions[0].version });
+  assert.equal(back.document.body, tick.document.body);
+  assert.equal(back.versions.length, 3, 'the emptied one is kept too');
+  assert.equal((await call.admin(id, { restore: 999 })).status, 404);
+});
+
+test('two changes landing together both survive', async () => {
+  const store = d1();
+  const call = sides(store);
+  const { id } = await call.start({ title: 'Setup', body: CHECKLIST });
+  await call.admin(id, { shared: true });
+  await Promise.all([
+    call.client(id, { tick: { index: 0, text: 'Pick a plan', done: true } }),
+    call.admin(id, { tick: { index: 2, text: 'Add products', done: true } }),
+  ]);
+  assert.equal((await call.adminRead(id)).document.tasksDone, 3);
+});
+
+test('before migration 0034 the project still opens, and starting a document says what’s missing', async () => {
+  const store = d1({ migrated: false });
+  assert.deepEqual(await listDocuments(store.env, 'p1', 'daniel'), []);
+  const answer = await sides(store).start({ title: 'Setup' });
+  assert.deepEqual([answer.status, answer.error], [503, NOT_READY]);
+});
