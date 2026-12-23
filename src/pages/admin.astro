@@ -222,6 +222,8 @@ const config = {
   async function startProject(body: { tier?: string; leadId?: string }) {
     try {
       const started = await callApi<{ id: string }>('/projects', { method: 'POST', body: JSON.stringify(body) });
+      // A new project is filled in at the meeting, so it opens on its Intake tab (public/intake/project.js).
+      try { sessionStorage.setItem('adminTab', 'intake'); } catch { /* storage off: it opens on Overview */ }
       location.hash = 'p/' + started.id;
     } catch (error) {
       alert('Could not start the project: ' + reasonFor(error));

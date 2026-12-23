@@ -174,14 +174,22 @@ export async function mountProject(o) {
     if (gated()) return P.agreement.reason !== 'no-package' ? [['contract', yours('Info & contract')], ['planning', 'Planning'], ...msgs, ...((P.documents || []).length ? [['docs', 'Documents']] : [])] : [];
     return [['site', yours('Info & site')], ['planning', launched() || closed() ? 'Details' : 'Planning'], ...msgs, ...(P.care ? [['care', 'Care plan']] : []), ['docs', 'Documents']];
   };
-  let tab = (() => { try { return sessionStorage.getItem('clientTab') || ''; } catch { return ''; } })();
-  const fixTab = () => { const ts = clientTabs(); if (ts.length && !ts.some(([id]) => id === tab)) tab = ts[0][0]; };
+  // Daniel's project page is tabs too (2026-12-23, Daniel: "there's a lot going on on my admin
+  // page"). Across the top under the name, not along the bottom: in the app the bottom is the
+  // app's own tab bar and the build bar. Overview is where the project stands, Intake is the
+  // questions and their answers, Work is what's asked for and sent in, Client is everything the
+  // client is given (their links, the signature, the lab, shared documents).
+  const ADMIN_TABS = [['overview', 'Overview'], ['intake', 'Intake'], ['work', 'Work'], ['client', 'Client']];
+  const tabsNow = () => (admin ? ADMIN_TABS : clientTabs());
+  const TAB_STORE = admin ? 'adminTab' : 'clientTab';
+  let tab = (() => { try { return sessionStorage.getItem(TAB_STORE) || ''; } catch { return ''; } })();
+  const fixTab = () => { const ts = tabsNow(); if (ts.length && !ts.some(([id]) => id === tab)) tab = ts[0][0]; };
   const tabbed = () => clientTabs().length > 0;
-  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? '' : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}:${(P.documents || []).length ? 'documents' : ''}|`) + `visits:${P.visits?.mode || ''}|` + (admin ? '' : `people:${(P.people || []).length ? 1 : 0}:${P.me?.id || ''}|`) + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
+  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? `tabs:${tab}|` : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}:${(P.documents || []).length ? 'documents' : ''}|`) + `visits:${P.visits?.mode || ''}|` + (admin ? '' : `people:${(P.people || []).length ? 1 : 0}:${P.me?.id || ''}|`) + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
   // What each tab shows. Daniel's page has everything; so does the client's planning tab before signing.
   const parts = () => {
     // Daniel's messages live in /admin/inbox (2026-11-04); his project page links there.
-    if (admin) return { status: 1, scope: 1, link: 1, requests: 1, assets: 1, documents: 1, files: 1, fields: 'all', activity: 1, intro: 0, visits: 1 };
+    if (admin) return ({ overview: { status: 1, scope: 1, launch: 1, activity: 1, visits: 1 }, intake: { questions: 1, fields: 'all' }, work: { requests: 1, assets: 1, files: 1 }, client: { link: 1, documents: 1 } })[tab] || {};
     if (tab === 'messages') return { messages: 1 };
     // The package and their business (`info`, Daniel 2026-11-23) share the first tab with the contract
     // or the site, and come off Planning: on their own they made a thin tab.
@@ -338,12 +346,12 @@ export async function mountProject(o) {
     root.innerHTML = `
       ${o.backHref ? `<p><a class="back" href="${o.backHref}"><span aria-hidden="true">‹</span> All projects</a></p>` : ''}
       <h1 id="title"></h1>
-      ${admin ? '' : '<p id="whoami" class="who-i-am" hidden></p>'}
+      ${admin ? adminTabsHtml() : '<p id="whoami" class="who-i-am" hidden></p>'}
       ${show.intro ? `<p class="muted">${closed() ? 'These are the details your site is built from. To change anything, big or small, send Daniel a message and he’ll take care of it.' : launched() ? 'Keep these up to date: what you change here goes onto your site on its own, usually within a few minutes.' : 'This is the same page Daniel is working from. Anything you type here saves on its own, and he sees it as you go.'}</p>` : ''}
       ${show.agreement ? `<div class="infocards">${info}</div>${agreementCards()}` : ''}
       ${show.status ? '<section class="card" id="status"></section>' : ''}
       ${!admin && show.status && (P.people || []).length ? '<section class="card" id="peoplecard"></section>' : ''}
-      ${admin ? `<details class="card qmenu" id="qmenu"${qOpen ? ' open' : ''}><summary><h2>Questions</h2><span class="muted" id="qcount"></span></summary><div id="qbody"></div></details>` : ''}
+      ${show.questions ? `<details class="card qmenu" id="qmenu"${qOpen ? ' open' : ''}><summary><h2>Questions</h2><span class="muted" id="qcount"></span></summary><div id="qbody"></div></details>` : ''}
       ${!admin && tab === 'site' && P.change && !gated() ? '<section class="card" data-card="change"><h2>Change something</h2><p class="muted">New hours, new photos, different wording, a new page: start here, and you’ll see where each one stands.</p><p><button type="button" class="primary" data-make-change>Make a change</button></p></section>' : ''}
       ${show.request && notesField && !P.change ? `<section class="card" data-card="request"><h2>Request a change</h2><p class="muted">New pages, new features, a different layout: anything bigger than your details goes to Daniel, who gets back to you about it.</p>${fieldHtml(notesField)}</section>` : ''}
       ${show.agreement ? '' : info}
@@ -353,7 +361,7 @@ export async function mountProject(o) {
       ${show.documents && (admin || (P.documents || []).length) ? '<section class="card" id="documents"></section>' : ''}
       ${show.docs ? '<section class="card" id="docs"><h2>Signed documents</h2><p class="muted">Loading…</p></section>' : ''}
       ${show.scope ? '<section class="card" id="scope" hidden><h2>Past the package</h2><ul class="scope" id="scopelist"></ul></section>' : ''}
-      ${admin ? '<section class="card" id="launchcard"></section>' : ''}
+      ${show.launch ? '<section class="card" id="launchcard"></section>' : ''}
       ${show.link ? `<section class="card" id="signcard" hidden></section>
         <section class="card" id="linkscard"><h2>Client links</h2>
           <div id="linkcard"></div>
@@ -368,6 +376,7 @@ export async function mountProject(o) {
       ${show.fields ? C.sections.filter((x) => applies(x) && (admin || !INFO.includes(x.id))).map((x) => sectionCard(x, show.fields)).join('') : ''}
       ${show.activity ? '<section class="card" id="activity"></section>' : ''}`;
     root.querySelectorAll('[data-tier]').forEach((b) => b.addEventListener('click', () => queue('tier', b.dataset.tier, true)));
+    root.querySelector('#admintabs')?.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); });
     wirePricing();
     wireQuestionsMenu();
     if (!wide()) wireMessages();
@@ -900,9 +909,18 @@ export async function mountProject(o) {
     if (tab === t) return;
     tab = t;
     docsLoaded = false;
-    try { sessionStorage.setItem('clientTab', t); } catch {}
+    try { sessionStorage.setItem(TAB_STORE, t); } catch {}
     scrollTo(0, 0);
     render();
+  }
+
+  /** Daniel's tabs, a row under the project's name; drawn with the page, since they sit inside it. */
+  function adminTabsHtml() {
+    const buttons = ADMIN_TABS.map(([id, name]) => {
+      const on = id === tab;
+      return `<button type="button" data-t="${id}" aria-current="${on ? 'page' : 'false'}"${on ? ' class="on"' : ''}>${esc(name)}</button>`;
+    });
+    return `<nav class="admintabs" id="admintabs" aria-label="This project">${buttons.join('')}</nav>`;
   }
 
   function paintTabs() {
@@ -1427,6 +1445,7 @@ export async function mountProject(o) {
 
   function paintLink() {
     const el = root.querySelector('#linkcard');
+    if (!el) return;
     const l = P.clientLink;
     // Only redraw when the link itself changes, so a copy in progress isn't wiped by the 2 s refresh.
     const to = String(P.answers.email ?? '').trim();
@@ -1904,13 +1923,15 @@ export async function mountProject(o) {
   const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></g></svg>';
   let draggedCard = null;
   const cardKey = (el) => el.dataset.card || el.id;
-  const orderKey = () => `cardOrder:${admin ? 'admin' : 'client:' + tab}`;
+  // Daniel's page kept one order for all its cards before it had tabs (`cardOrder:admin`); a tab
+  // with no order of its own yet starts from that one, which only reorders the cards it knows.
+  const orderKey = () => `cardOrder:${admin ? 'admin:' + tab : 'client:' + tab}`;
   // Kept per side and tab: { order: [card keys], columns: how many columns the page had, col: { key:
   // column } }. A card's column only counts at that same number of columns; at another width the
   // cards fill in their order, each into the shortest column. (A plain list is the first version.)
   const savedArrangement = () => {
     try {
-      const v = JSON.parse(localStorage.getItem(orderKey()) || 'null');
+      const v = JSON.parse(localStorage.getItem(orderKey()) || (admin && localStorage.getItem('cardOrder:admin')) || 'null');
       if (Array.isArray(v)) return { order: v, columns: 0, col: {} };
       return v && Array.isArray(v.order) ? { columns: 0, col: {}, ...v } : null;
     } catch { return null; }
@@ -2004,7 +2025,7 @@ export async function mountProject(o) {
       reset.type = 'button';
       reset.id = 'cardreset';
       reset.textContent = 'Reset card order';
-      reset.onclick = () => { store(orderKey(), null); masonryColumns = 0; arrangedColumns = 0; render(); };
+      reset.onclick = () => { store(orderKey(), null); if (admin) store('cardOrder:admin', null); masonryColumns = 0; arrangedColumns = 0; render(); };
       tools.prepend(reset);
     }
     reset.hidden = !savedArrangement() || !movableCards().length;

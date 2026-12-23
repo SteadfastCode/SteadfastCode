@@ -414,6 +414,13 @@
   .copy-row label { grid-column: 1 / -1; font-size: .85rem; font-weight: 600; color: var(--muted); }
   .copy-row input { width: 100%; font-size: .85rem; }
   nav.tabs button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  /* Daniel's project page in tabs (2026-12-23): a row under the name, since the bottom of the screen
+     is the build bar (and, in the app, the app's own tabs). Equal widths on a phone, so four fit. */
+  nav.admintabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 4px 0 16px; border-bottom: 1px solid var(--line); }
+  nav.admintabs button { border: 0; border-radius: 0; background: none; padding: 10px 6px; font-weight: 600; color: var(--muted); box-shadow: inset 0 -3px 0 transparent; }
+  nav.admintabs button:not(:disabled):hover { background: var(--hover); color: var(--ink); }
+  nav.admintabs button.on, nav.admintabs button.on:not(:disabled):hover { color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+  @media (min-width: 700px) { nav.admintabs { grid-template-columns: repeat(4, max-content); } nav.admintabs button { padding: 10px 22px; } }
   body.has-tabs footer.bar { bottom: 50px; }
   body.has-tabs main { padding-bottom: 200px; }
   /* The client's save note: top corner, fades once saved. */
