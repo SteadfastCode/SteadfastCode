@@ -18,6 +18,16 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-009) Merge cloud branch claude/project-thread-g06ceg: shared documents on a project (PR 16)** [proposed]
+  Merge origin/claude/project-thread-g06ceg into the worktree with --no-ff (PR
+  https://github.com/SteadfastCode/SteadfastCode/pull/16). Approved by Daniel 2026-12-23. Follow the
+  branch's checklist docs/go-live/2026-12-23-shared-documents.md. BEFORE the merge: run
+  migrations/0034_project_docs.sql on steadfast-intake (--remote). It is additive, two new tables.
+  Check: SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'project_doc%' returns
+  project_docs and project_doc_versions. Then the usual verify (yarn gate), PR and merge. AFTER the
+  deploy: https://steadfastcode.tech/intake/markdown.js answers 200. Then delete the checklist file
+  on main.
+
 ## Blocked Items
 
 ## Completed Items
