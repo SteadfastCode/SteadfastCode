@@ -7,6 +7,8 @@
 // side's changes every 2 seconds. A field someone is typing in is never overwritten under them;
 // the other screen shows "<name> is editing" on it instead.
 
+import { renderMarkdown, tasksIn } from './markdown.js';
+
 const POLL_MS = 2000;
 // The stages the build service reports (steadfast-ai scripts/client-builds.mjs, build_step 1–8).
 const STEPS = ['Picked up', 'Setting up', 'Reading the brief', 'Writing the site', 'Running the checks', 'Final check', 'Publishing', 'Done'];
@@ -152,7 +154,8 @@ export async function mountProject(o) {
   // business and the contract to sign), and planning for a head start. After: Your info & site (the
   // preview or live site, progress, the package and their business, activity), Planning (the rest of the intake; after
   // launch, Your details: only the facts that change, and a Request a change box on Your site), the
-  // Care plan once Daniel offers one (before or after launch), and Documents (everything signed).
+  // Care plan once Daniel offers one (before or after launch), and Documents (what the two sides share,
+  // and everything signed); before signing, Documents shows only once something is shared.
   // The tab is remembered for this browser tab, so a reload stays where it was.
   const launched = () => !!P?.launched;
   // The intake retires after the first meeting (2026-11-19): once Daniel closes it, the client's
@@ -168,23 +171,24 @@ export async function mountProject(o) {
     const msgs = wide() ? [] : [['messages', P.unreadMessages ? `Messages (${P.unreadMessages})` : 'Messages']];
     // A phone's tab bar has room for two short words a tab: "Your" goes there.
     const yours = (name) => (NARROW.matches ? name.replace(/ /g, '\u00a0') : 'Your ' + name.toLowerCase());
-    if (gated()) return P.agreement.reason !== 'no-package' ? [['contract', yours('Info & contract')], ['planning', 'Planning'], ...msgs] : [];
+    if (gated()) return P.agreement.reason !== 'no-package' ? [['contract', yours('Info & contract')], ['planning', 'Planning'], ...msgs, ...((P.documents || []).length ? [['docs', 'Documents']] : [])] : [];
     return [['site', yours('Info & site')], ['planning', launched() || closed() ? 'Details' : 'Planning'], ...msgs, ...(P.care ? [['care', 'Care plan']] : []), ['docs', 'Documents']];
   };
   let tab = (() => { try { return sessionStorage.getItem('clientTab') || ''; } catch { return ''; } })();
   const fixTab = () => { const ts = clientTabs(); if (ts.length && !ts.some(([id]) => id === tab)) tab = ts[0][0]; };
   const tabbed = () => clientTabs().length > 0;
-  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? '' : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}|`) + `visits:${P.visits?.mode || ''}|` + (admin ? '' : `people:${(P.people || []).length ? 1 : 0}:${P.me?.id || ''}|`) + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
+  const shape = () => (gated() ? 'agreement:' + (P.agreement.reason || '') + ':' + (P.agreement.current?.sha256 || '') + ':' + P.agreement.signingOpen + '|' : '') + (admin ? '' : `tabs:${tab}:${launched()}:${closed()}:${!!P.care}:${(P.assets || []).length ? 'assets' : ''}:${(P.requests || []).length ? 'requests' : ''}:${(P.documents || []).length ? 'documents' : ''}|`) + `visits:${P.visits?.mode || ''}|` + (admin ? '' : `people:${(P.people || []).length ? 1 : 0}:${P.me?.id || ''}|`) + C.sections.filter(applies).map((s) => s.id + ':' + s.fields.filter(applies).map((f) => f.id).join(',')).join('|');
   // What each tab shows. Daniel's page has everything; so does the client's planning tab before signing.
   const parts = () => {
     // Daniel's messages live in /admin/inbox (2026-11-04); his project page links there.
-    if (admin) return { status: 1, scope: 1, link: 1, requests: 1, assets: 1, files: 1, fields: 'all', activity: 1, intro: 0, visits: 1 };
+    if (admin) return { status: 1, scope: 1, link: 1, requests: 1, assets: 1, documents: 1, files: 1, fields: 'all', activity: 1, intro: 0, visits: 1 };
     if (tab === 'messages') return { messages: 1 };
     // The package and their business (`info`, Daniel 2026-11-23) share the first tab with the contract
     // or the site, and come off Planning: on their own they made a thin tab.
+    if (tab === 'docs') return { documents: 1, docs: 1 };
     if (gated()) return tab === 'contract' ? { info: 'all', agreement: 1 } : { status: 1, scope: 1, assets: 1, files: 1, fields: 'all', activity: 1, intro: 1 };
     const fields = launched() && !closed() ? 'live' : 'all';
-    return ({ site: { status: 1, scope: 1, requests: 1, assets: 1, request: launched() && !closed(), info: fields, activity: 1, visits: 1 }, planning: { assets: 1, files: 1, fields, intro: 1 }, care: { care: 1 }, docs: { docs: 1 } })[tab] || {};
+    return ({ site: { status: 1, scope: 1, requests: 1, assets: 1, request: launched() && !closed(), info: fields, activity: 1, visits: 1 }, planning: { assets: 1, files: 1, fields, intro: 1 }, care: { care: 1 } })[tab] || {};
   };
   const INFO = ['package', 'business'];
   // A field placed on the Client links card (the mock-up and lab links) is drawn there, not in its section.
@@ -346,7 +350,8 @@ export async function mountProject(o) {
       ${show.messages && !wide() ? `<section class="card" id="messages"><h2>Messages</h2><p class="muted">${MSG_INTRO}</p><ol class="msgs" id="msglist"><li class="muted">Loading…</li></ol>${composerHtml(true)}</section>` : ''}
       ${show.care && P.care ? '<section class="card" id="care"></section>' : ''}
       ${show.visits && P.visits ? '<section class="card" id="visits"></section>' : ''}
-      ${show.docs ? '<section class="card" id="docs"><h2>Documents</h2><p class="muted">Loading…</p></section>' : ''}
+      ${show.documents && (admin || (P.documents || []).length) ? '<section class="card" id="documents"></section>' : ''}
+      ${show.docs ? '<section class="card" id="docs"><h2>Signed documents</h2><p class="muted">Loading…</p></section>' : ''}
       ${show.scope ? '<section class="card" id="scope" hidden><h2>Past the package</h2><ul class="scope" id="scopelist"></ul></section>' : ''}
       ${admin ? '<section class="card" id="launchcard"></section>' : ''}
       ${show.link ? `<section class="card" id="signcard" hidden></section>
@@ -536,7 +541,7 @@ export async function mountProject(o) {
       } catch { return ''; }
     };
     const parts = [await copy(routes.agreement + '?signed=1', 'Website contract'), P.care?.signed ? await copy(routes.care + '?signed=1', `${P.care.planName} care plan`) : ''].filter(Boolean);
-    box.innerHTML = `<h2>Documents</h2>${parts.length ? parts.join('') : '<p class="muted">Nothing signed yet.</p>'}`;
+    box.innerHTML = `<h2>Signed documents</h2>${parts.length ? parts.join('') : '<p class="muted">Nothing signed yet.</p>'}`;
     box.querySelectorAll('.printdoc').forEach((b) => b.addEventListener('click', () => {
       const w = open('', '_blank');
       if (!w) return;
@@ -881,6 +886,7 @@ export async function mountProject(o) {
     if (admin) paintLab();
     paintRequests();
     paintAssets();
+    paintDocuments();
     paintFiles();
     paintActivity();
     paintProgress();
@@ -2964,6 +2970,323 @@ export async function mountProject(o) {
     });
   }
 
+  // ---- shared documents (2026-12-23, server/documents.js) ----
+  // Pages of Markdown both sides work from, like a setup checklist. The card lists them; one opens
+  // in a popup wide enough to read, where either side ticks lines and edits the words. Daniel
+  // starts one, as a draft, and shares it when it's ready for them.
+  // The project's refresh carries each document's version, so an open one follows the other side's
+  // changes within a couple of seconds, except while its words are being edited here.
+  let docDialog = null; // the popup's <dialog>, made the first time a document is opened
+  let openDocument = null; // { document, versions } as the server last sent it
+  let docEditing = null; // { title, body, version, problem, conflict } while the words are being edited
+  let docSaid = ''; // the line under the popup's title
+  let docTicks = Promise.resolve(); // ticks go one at a time, in the order they were made
+  let docTicksWaiting = 0;
+  let docLoading = false;
+  let docsRemoving = null; // the id Daniel asked to remove, until he confirms on the row
+
+  const documentPath = (id) => `${routes.documents}/${encodeURIComponent(id)}`;
+  const documentProgress = (item) => (item.tasks ? `${item.tasksDone} of ${item.tasks} done` : '');
+  const documentChanged = (item) => `${item.updatedBy ? `${esc(item.updatedBy)}, ` : ''}${esc(ago(item.updatedAt))}`;
+
+  /** What the popup's edit form holds right now, or null when nothing is being edited. */
+  function typedDocument() {
+    if (!docEditing || !docDialog) return null;
+    const body = docDialog.querySelector('#docbody')?.value ?? docEditing.body;
+    const title = docDialog.querySelector('#doctitle')?.value ?? docEditing.title;
+    return { title, body };
+  }
+  function documentUnsaved() {
+    const typed = typedDocument();
+    return !!typed && (typed.body !== docEditing.savedBody || typed.title !== docEditing.savedTitle);
+  }
+  const mayLeaveDocument = () => !documentUnsaved() || confirm('Close without saving your changes?');
+
+  function documentRow(item) {
+    const progressLine = [documentProgress(item), `last changed by ${documentChanged(item)}`].filter(Boolean).join(' · ');
+    const removing = docsRemoving === item.id;
+    const forDaniel = !admin ? '' : removing
+      ? '<button type="button" data-doc-remove-yes>Yes, remove it</button> <button type="button" data-doc-remove-no>Keep it</button>'
+      : `<button type="button" data-doc-share>${item.shared ? 'Stop sharing' : 'Share with them'}</button> <button type="button" data-doc-remove>Remove</button>`;
+    return `<li class="asset" data-doc="${esc(item.id)}">
+      <p class="asset-title"><strong>${esc(item.title)}</strong>${admin ? ` <span class="badge${item.shared ? ' ready' : ''}">${item.shared ? 'Shared' : 'Draft, only you'}</span>` : ''}</p>
+      <p class="muted">${progressLine}</p>
+      <p class="asset-actions"><button type="button" class="primary" data-doc-open aria-label="Open ${esc(item.title)}">Open</button> ${forDaniel}</p>
+    </li>`;
+  }
+
+  function paintDocuments() {
+    followOpenDocument();
+    const el = root.querySelector('#documents');
+    if (!el) return;
+    const items = P.documents || [];
+    // "2 minutes ago" moves on by itself, so the rows are compared as they'd be drawn.
+    const rows = items.map(documentRow).join('');
+    if (el.dataset.rows === rows) return;
+    el.dataset.rows = rows;
+    const typedTitle = el.querySelector('#newdoctitle')?.value ?? '';
+    const list = rows ? `<ul class="assets">${rows}</ul>` : '';
+    if (admin) {
+      el.innerHTML = `<h2>Shared documents</h2>
+        <p class="muted">Checklists and notes you and the client both work from. A new one is a draft until you share it; then they can read it, edit it and tick it off on their Documents tab.</p>
+        ${list}
+        <div class="asset-add">
+          <label for="newdoctitle">Start a document</label>
+          <input type="text" id="newdoctitle" maxlength="120" placeholder="Its name: Store setup checklist">
+          <p class="asset-actions"><button type="button" id="newdoc">Start it</button> <label class="btn doc-file">Start from a .md file<input type="file" id="newdocfile" class="sr" accept=".md,.markdown,.txt,text/markdown,text/plain"></label></p>
+          <p class="muted" id="docsaid" role="status"></p>
+        </div>`;
+      el.querySelector('#newdoctitle').value = typedTitle;
+    } else {
+      el.innerHTML = `<h2>Shared documents</h2>
+        <p class="muted">Pages you and Daniel both work from. Anyone on your team can tick things off or change the words, and he sees it right away.</p>
+        ${list}`;
+    }
+    wireDocumentsCard(el);
+  }
+
+  function wireDocumentsCard(el) {
+    const idOf = (control) => control.closest('[data-doc]').dataset.doc;
+    el.querySelectorAll('[data-doc-open]').forEach((button) => { button.onclick = () => showDocument(idOf(button)); });
+    if (!admin) return;
+
+    const said = (message) => { const line = root.querySelector('#docsaid'); if (line) line.textContent = message; };
+    const change = async (path, init) => {
+      try {
+        const answer = await api(path, init);
+        P.documents = answer.documents;
+        paintDocuments();
+        return answer;
+      } catch (error) {
+        said(error.message);
+        return null;
+      }
+    };
+    const start = async (title, body) => {
+      const started = await change(routes.documents, { method: 'POST', body: JSON.stringify({ title, body }) });
+      if (!started) return;
+      root.querySelector('#newdoctitle').value = '';
+      // A blank one opens ready to write in; one from a file opens as it reads.
+      await showDocument(started.id, { edit: !body });
+    };
+    el.querySelector('#newdoc').onclick = () => start(el.querySelector('#newdoctitle').value, '');
+    el.querySelector('#newdocfile').onchange = async (event) => {
+      const [file] = event.target.files;
+      if (!file) return;
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      event.target.value = '';
+      // The file's own "# Title" line names the document, so it isn't said twice on the page.
+      const heading = text.match(/^\s*#\s+(.+?)\s*#*\s*(?:\n|$)/);
+      const title = el.querySelector('#newdoctitle').value.trim() || heading?.[1] || file.name.replace(/\.[^.]+$/, '');
+      await start(title, heading ? text.slice(heading[0].length).trim() : text);
+    };
+    el.querySelectorAll('[data-doc-share]').forEach((button) => {
+      button.onclick = () => {
+        const item = P.documents.find((one) => one.id === idOf(button));
+        change(documentPath(item.id), { method: 'PATCH', body: JSON.stringify({ shared: !item.shared }) });
+      };
+    });
+    el.querySelectorAll('[data-doc-remove]').forEach((button) => { button.onclick = () => { docsRemoving = idOf(button); paintDocuments(); root.querySelector('[data-doc-remove-no]')?.focus(); }; });
+    el.querySelectorAll('[data-doc-remove-no]').forEach((button) => { button.onclick = () => { docsRemoving = null; paintDocuments(); }; });
+    el.querySelectorAll('[data-doc-remove-yes]').forEach((button) => {
+      button.onclick = () => {
+        docsRemoving = null;
+        change(documentPath(idOf(button)), { method: 'DELETE' });
+      };
+    });
+  }
+
+  /** Opens a document in the popup. */
+  async function showDocument(id, { edit = false } = {}) {
+    try {
+      openDocument = await api(documentPath(id));
+    } catch (error) {
+      alert(error.message);
+      return;
+    }
+    if (!docDialog) {
+      docDialog = document.createElement('dialog');
+      docDialog.className = 'doc';
+      docDialog.setAttribute('aria-labelledby', 'doc-h');
+      document.body.appendChild(docDialog);
+      docDialog.addEventListener('click', (event) => { if (event.target === docDialog && mayLeaveDocument()) docDialog.close(); });
+      docDialog.addEventListener('cancel', (event) => { if (!mayLeaveDocument()) event.preventDefault(); });
+      docDialog.addEventListener('close', () => { openDocument = null; docEditing = null; });
+    }
+    docSaid = '';
+    docEditing = edit ? editOf(openDocument.document) : null;
+    paintDocument();
+    if (!docDialog.open) docDialog.showModal();
+    docDialog.scrollTop = 0;
+    if (edit) docDialog.querySelector('#docbody').focus();
+  }
+
+  const editOf = ({ title, body, version }) => ({ title, body, version, savedTitle: title, savedBody: body, problem: '', conflict: false });
+
+  /** After a refresh: a newer version of the open document is fetched, and one taken away closes. */
+  async function followOpenDocument() {
+    if (!openDocument || docLoading || docTicksWaiting) return;
+    const { id, version } = openDocument.document;
+    const listed = (P.documents || []).find((item) => item.id === id);
+    if (!listed) {
+      // Someone's unsaved words stay on the screen to be copied; saving them will say it's gone.
+      if (!documentUnsaved()) docDialog.close();
+      return;
+    }
+    if (docEditing || listed.version <= version) return;
+    docLoading = true;
+    try {
+      const newer = await api(documentPath(id));
+      if (openDocument?.document.id === id && !docEditing && !docTicksWaiting) {
+        openDocument = newer;
+        paintDocument();
+      }
+    } catch { /* the next refresh tries again */ }
+    docLoading = false;
+  }
+
+  function documentReadHtml({ document: doc, versions }) {
+    const progressLine = [documentProgress(doc), `Last changed by ${documentChanged(doc)}`].filter(Boolean).join(' · ');
+    const empty = `<p class="muted">Nothing here yet.${viewingAsClient ? '' : ' Press Edit to start writing.'}</p>`;
+    const earlier = versions?.length ? `<details class="doc-versions"><summary>Earlier versions</summary>
+      <p class="muted">The words as they were before each edit. Putting one back keeps today’s here too.</p>
+      <ul class="assets">${versions.map((old) => `<li class="asset asset-compact"><span>${esc(old.by || 'Someone')}, ${esc(new Date(old.at).toLocaleString())}</span><button type="button" data-doc-restore="${old.version}">Put it back</button></li>`).join('')}</ul></details>` : '';
+    return `<div class="doc-head"><h2 id="doc-h">${esc(doc.title)}</h2>
+        <div class="doc-buttons">${viewingAsClient ? '' : '<button type="button" id="docedit">Edit</button>'} <button type="button" id="docdownload">Download</button> <button type="button" data-doc-close aria-label="Close">×</button></div></div>
+      <p class="muted">${progressLine}</p>
+      <p class="error" id="docnote" role="status">${esc(docSaid)}</p>
+      <div class="doc-body">${doc.body.trim() ? renderMarkdown(doc.body, { canTick: !viewingAsClient }) : empty}</div>
+      ${earlier}`;
+  }
+
+  function documentEditHtml() {
+    const { title, body, problem, conflict } = docEditing;
+    return `<div class="doc-head"><h2 id="doc-h">${admin ? 'Edit the document' : `Edit ${esc(openDocument.document.title)}`}</h2></div>
+      ${admin ? `<label for="doctitle">Name</label><input type="text" id="doctitle" maxlength="120" value="${esc(title)}">` : ''}
+      <label for="docbody">What it says</label>
+      <span class="help" id="dochelp"><code>## Heading</code> · <code>- [ ] Something to tick off</code> · <code>- A bullet</code> · <code>**bold**</code> · <code>[a link](https://…)</code></span>
+      <textarea id="docbody" aria-describedby="dochelp" spellcheck="true">${esc(body)}</textarea>
+      <p class="error" id="docnote" role="status">${esc(problem)}</p>
+      <p class="asset-actions">${conflict
+        ? '<button type="button" class="primary" id="docsavemine">Save mine over it</button> <button type="button" id="docseetheirs">Drop mine and see theirs</button>'
+        : '<button type="button" class="primary" id="docsave">Save</button> <button type="button" id="doccancel">Cancel</button>'}</p>`;
+  }
+
+  /** Draws the popup, keeping the place on the page and the checkbox the keyboard is on. */
+  function paintDocument() {
+    if (!docDialog || !openDocument) return;
+    const y = docDialog.scrollTop;
+    const focusedTask = docDialog.contains(document.activeElement) ? document.activeElement.dataset.task : undefined;
+    const versionsOpen = docDialog.querySelector('.doc-versions')?.open;
+    docDialog.innerHTML = `<div class="doc-in">${docEditing ? documentEditHtml() : documentReadHtml(openDocument)}</div>`;
+    if (versionsOpen && docDialog.querySelector('.doc-versions')) docDialog.querySelector('.doc-versions').open = true;
+    if (docEditing) wireDocumentEdit(); else wireDocumentRead();
+    if (focusedTask !== undefined) docDialog.querySelector(`[data-task="${focusedTask}"]`)?.focus({ preventScroll: true });
+    docDialog.scrollTop = y;
+  }
+
+  /** Sends one change to the open document and takes what the server answers with. */
+  async function sendDocument(id, body) {
+    const answer = await api(documentPath(id), { method: 'PATCH', body: JSON.stringify(body) });
+    P.documents = answer.documents;
+    if (openDocument?.document.id === id) openDocument = { document: answer.document, versions: answer.versions };
+  }
+
+  function wireDocumentRead() {
+    const { document: doc } = openDocument;
+    const tasks = tasksIn(doc.body);
+    docDialog.querySelector('[data-doc-close]').onclick = () => docDialog.close();
+    const edit = docDialog.querySelector('#docedit');
+    if (edit) edit.onclick = async () => {
+      // Whatever was just ticked is part of what's edited.
+      await docTicks;
+      if (!openDocument) return;
+      docEditing = editOf(openDocument.document);
+      docSaid = '';
+      paintDocument();
+      docDialog.scrollTop = 0;
+      docDialog.querySelector('#docbody').focus({ preventScroll: true });
+    };
+    docDialog.querySelector('#docdownload').onclick = () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([`# ${doc.title}\n\n${doc.body}\n`], { type: 'text/markdown' }));
+      link.download = `${doc.title.replace(/[^\w -]+/g, '').trim() || 'document'}.md`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    };
+    docDialog.querySelectorAll('[data-task]').forEach((box) => {
+      box.onchange = () => {
+        const index = Number(box.dataset.task);
+        box.closest('.doc-task').classList.toggle('done', box.checked);
+        sendTick(doc.id, { index, text: tasks[index].text, done: box.checked });
+      };
+    });
+    docDialog.querySelectorAll('[data-doc-restore]').forEach((button) => {
+      button.onclick = async () => {
+        button.disabled = true;
+        docSaid = '';
+        try { await sendDocument(doc.id, { restore: Number(button.dataset.docRestore) }); } catch (error) { docSaid = error.message; }
+        paintDocument();
+        paintDocuments();
+        docDialog.scrollTop = 0;
+      };
+    });
+  }
+
+  /** The box is already ticked on the screen; the page is redrawn once every waiting tick is saved. */
+  function sendTick(id, tick) {
+    docTicksWaiting += 1;
+    docTicks = docTicks.then(async () => {
+      try {
+        await sendDocument(id, { tick });
+        docSaid = '';
+      } catch (error) {
+        docSaid = `Not saved: ${error.message}`;
+        // Show what's really there, so a box is never left looking ticked when it isn't.
+        const newest = await api(documentPath(id)).catch(() => null);
+        if (newest && openDocument?.document.id === id) openDocument = newest;
+      }
+      docTicksWaiting -= 1;
+      if (!docTicksWaiting && !docEditing) paintDocument();
+      paintDocuments();
+    });
+  }
+
+  function wireDocumentEdit() {
+    const id = openDocument.document.id;
+    const on = (selector, action) => { const button = docDialog.querySelector(selector); if (button) button.onclick = action; };
+    const leaveEditing = () => {
+      docEditing = null;
+      paintDocument();
+      docDialog.scrollTop = 0;
+      docDialog.querySelector('#docedit')?.focus({ preventScroll: true });
+      paintDocuments();
+    };
+    const save = async (version) => {
+      const typed = typedDocument();
+      docDialog.querySelectorAll('.asset-actions button').forEach((button) => { button.disabled = true; });
+      try {
+        await sendDocument(id, { ...(admin ? { title: typed.title } : {}), body: typed.body, version });
+      } catch (error) {
+        // Nothing typed is lost: the form comes back as it was, with what went wrong under it.
+        const newest = await api(documentPath(id)).catch(() => null);
+        const conflict = !!newest && newest.document.version !== version;
+        if (conflict && openDocument) openDocument = newest;
+        if (docEditing) {
+          const problem = conflict ? `${newest.document.updatedBy || 'Someone'} changed this document while you were editing. Yours isn’t saved yet.` : `Not saved: ${error.message}`;
+          docEditing = { ...docEditing, ...typed, problem, conflict };
+          paintDocument();
+        }
+        return;
+      }
+      if (openDocument) leaveEditing();
+    };
+    on('#docsave', () => save(docEditing.version));
+    on('#docsavemine', () => save(openDocument.document.version));
+    on('#docseetheirs', leaveEditing);
+    on('#doccancel', () => { if (mayLeaveDocument()) leaveEditing(); });
+  }
+
   function paintFiles() {
     const el = root.querySelector('#files');
     if (!el) return;
@@ -3286,6 +3609,8 @@ export async function mountProject(o) {
   function stop() {
     stopped = true;
     clearInterval(pollTimer); clearInterval(heartbeat); clearInterval(tick);
+    // An open document is this project's too: the back button can leave the project from under it.
+    if (docDialog) { docDialog.close(); docDialog.remove(); docDialog = null; }
     // The contract pane belongs to this project: gone with it (Daniel's page mounts the next one fresh).
     if (cpane) {
       cpane.undock?.(); cpane.remove(); cpane = null;
@@ -3311,7 +3636,10 @@ export async function mountProject(o) {
   pollTimer = setInterval(() => { if (!stopped && document.visibilityState === 'visible' && !Object.keys(pending).length) refresh(); }, POLL_MS);
   // Back to this window: messages that only peeked while it sat in the background are read now.
   addEventListener('focus', () => { if (!stopped && P?.unreadMessages) paintMessages(); });
-  addEventListener('beforeunload', (e) => { if (Object.keys(pending).length) { flush(); e.preventDefault(); } });
+  addEventListener('beforeunload', (e) => {
+    if (Object.keys(pending).length) { flush(); e.preventDefault(); }
+    if (documentUnsaved() || docTicksWaiting) e.preventDefault();
+  });
   return { stop() { stop(); presence(null); if (Object.keys(pending).length) flush(); }, flush };
 }
 
