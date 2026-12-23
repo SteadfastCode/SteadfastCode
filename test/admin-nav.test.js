@@ -89,3 +89,13 @@ test('each card on the admin project page is on exactly one tab', () => {
     assert.ok(cards.includes(card), `${card} is on no tab`);
   }
 });
+
+// Each tab's wide-screen shape (2026-12-23) names cards by the keys the page gives them.
+test('each tab’s wide rows and aside name cards that tab shows', () => {
+  const projectJs = fs.readFileSync('public/intake/project.js', 'utf8');
+  const shapes = projectJs.match(/const ADMIN_SHAPES = \{([\s\S]*?)\n  \};/)[1];
+  const onTab = { overview: ['status', 'launchcard', 'activity', 'scope', 'visits'], intake: ['qmenu', 's-package'], work: ['assets', 'requests', 'files'], client: ['linkscard', 'documents', 'signcard', 'labcard'] };
+  for (const [, tab, body] of shapes.matchAll(/(\w+): \{ ([^}]*) \}/g)) {
+    for (const [, key] of body.matchAll(/'([\w-]+)'/g)) assert.ok(onTab[tab].includes(key), `${key} isn’t on ${tab}`);
+  }
+});
