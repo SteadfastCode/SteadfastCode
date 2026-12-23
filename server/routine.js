@@ -20,11 +20,13 @@ export function routineApiBase(env) {
  * 2026-12-18: "the whole point is for me to be able to do things from the app"). Each is one typed
  * command on the box. Nothing here sends free text or starts a Claude session.
  */
-export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'retry', 'check', 'resupply'];
+export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'cancel', 'retry', 'check', 'resupply'];
 
 const ITEM_ID = /^[A-Z]{2,4}-\d+$/;
 const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const CHECK_ID = /^[a-z0-9-]{1,64}$/;
+// A Fire-now press's id, from the live view's waiting list. Never a timer fire's.
+const PRESS_ID = /^(?!timer-)[A-Za-z0-9-]{1,80}$/;
 
 /**
  * A queue edit from the page, checked and reduced to what kol-emet takes. Kol-emet and the box
@@ -52,6 +54,14 @@ export function queueRequest(input) {
     if (repo) body.repo = repo;
     if (items.length) body.items = items;
     return { body };
+  }
+  if (action === 'cancel') {
+    // Cancel a Fire-now press that hasn't claimed yet; the box says no once it has.
+    const id = String(input.id ?? '');
+    if (!PRESS_ID.test(id)) {
+      return { error: 'Cancel needs the press id from the waiting list.' };
+    }
+    return { body: { action, id } };
   }
   if (action === 'fire') {
     // Fire now: on its own, aimed at a repo, or aimed at one item in a repo.
@@ -191,6 +201,94 @@ export function attention(view) {
     }
   }
   return list;
+}
+
+/**
+ * The same facts as attention(), folded for the page (Daniel, 2026-12-23: "I have to scroll past
+ * all this needs you stuff to get to anything to do"): one row per repo that needs him, with its
+ * review backlog and its blocked items by id, and the few page-wide warnings above them. The
+ * blocked reasons themselves stay in each repo's Blocked list, a tap away.
+ */
+export function attentionSummary(view) {
+  const live = view?.live ?? {};
+  // Usage, a quiet box and failed checks: everything attention() says that isn't about a repo.
+  const general = attention({ live, repos: [] });
+  const repos = [];
+  for (const repo of view?.repos ?? []) {
+    const level = repo.backpressure?.level;
+    const pressure = level === 'halt' || level === 'warn' ? { level, count: repo.backpressure.count } : null;
+    const blocked = (repo.items ?? [])
+      .filter((item) => bucketOf(item) === 'blocked')
+      .map((item) => ({ id: item.item, why: clip(firstLine(item.blocked_detail), 90) }));
+    if (!pressure && !blocked.length) continue;
+    repos.push({ repo: repo.repo, kind: level === 'halt' ? 'bad' : 'warn', pressure, blocked });
+  }
+  // Stopped repos first; within each kind they keep the box's order, which is by name.
+  const stopped = repos.filter((entry) => entry.kind === 'bad');
+  const slowing = repos.filter((entry) => entry.kind !== 'bad');
+  return { general, repos: [...stopped, ...slowing] };
+}
+
+/** A short form of a long line: the box's own "[+N chars]" tail dropped, cut at a word. */
+export function clip(text, max) {
+  const plain = String(text ?? '').replace(/\s*\.\.\.\s*\[\+\d+ chars\]\s*$/, '').trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.(—-]+$/, '')}…`;
+}
+
+/**
+ * Whether a Fire button can be pressed (Daniel, 2026-12-23: "these buttons should probably be
+ * disabled after firing. Maybe replaced with a cancel before a certain point?"). Without `item`
+ * it answers for the repo's Fire; with it, for that item's Fire on this.
+ *   free     nothing in the way
+ *   running  a fire is working this item (or, for the repo, any item): it can't be cancelled,
+ *            because it has claimed; it finishes or blocks on its own
+ *   busy     the repo's one fire is on another item, so the box would refuse
+ *   waiting  a press aimed here is waiting for a slot; `pressId` is what Cancel sends
+ */
+export function fireStatus(live, repo, item = null) {
+  const running = (live?.running ?? []).filter((run) => run.repo === repo);
+  if (running.some((run) => !item || run.item === item)) return { state: 'running' };
+  if (running.length) return { state: 'busy' };
+  const press = (live?.waiting ?? []).find((w) => w.repo === repo && (!item || w.item === item));
+  if (press) return { state: 'waiting', pressId: press.id };
+  return { state: 'free' };
+}
+
+/**
+ * Repos Daniel hid from the page (2026-12-23: "a way to hide or archive repos"). Kept in the
+ * INTAKE settings table as a JSON list under HIDDEN_REPOS_KEY, so the phone and the laptop agree.
+ * Hiding is the page's only: the routine still works the repo. Stopping it there is a change to
+ * the repo's file in steadfast-ai's orchestrator/repos/.
+ */
+export const HIDDEN_REPOS_KEY = 'routineHiddenRepos';
+
+/** The stored list, read forgivingly: anything that isn't a list of repo names is no list. */
+export function parseHidden(value) {
+  try {
+    const list = JSON.parse(value ?? '[]');
+    return Array.isArray(list) ? list.map(String).filter((name) => REPO_NAME.test(name)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The list after hiding or showing one repo, sorted and without repeats. */
+export function toggleHidden(list, repo, hidden) {
+  const rest = list.filter((name) => name !== repo);
+  return (hidden ? [...rest, repo] : rest).sort();
+}
+
+/** The view with the hidden repos taken out, and those repos by themselves for the page's footer. */
+export function withoutHidden(view, hidden) {
+  const set = new Set(hidden ?? []);
+  const repos = view?.repos ?? [];
+  return {
+    view: { ...view, repos: repos.filter((repo) => !set.has(repo.repo)) },
+    hiddenRepos: repos.filter((repo) => set.has(repo.repo)),
+  };
 }
 
 /** The one-word verdict for the top of the page, and its tone. */

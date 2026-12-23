@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { queueRequest, auditParked, groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
+import { queueRequest, auditParked, groupItems, itemActions, attention, attentionSummary, clip, fireStatus, parseHidden, toggleHidden, withoutHidden, verdict, usageLine, relative, firstLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
 import { callRoutineApi } from '../server/routine-api.js';
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -149,4 +149,63 @@ test('Run audit now shows only where the audit is parked', () => {
   assert.equal(auditParked({ audit: { id: 'SAI-99', not_before: '2026-12-25' } }), true);
   assert.equal(auditParked({ audit: { id: 'SAI-99', not_before: null } }), false);
   assert.equal(auditParked({ audit: null }), false);
+});
+
+test('Needs you folds to one line per repo, stopped first, page-wide warnings above', () => {
+  const v = view({
+    live: { status: { usage: { unreadable: false }, gate: { ok: true }, checks: [{ id: 'cert', ok: false, summary: 'expires soon' }] } },
+    repos: [
+      { repo: 'kol-emet', backpressure: { level: 'warn', count: 22 }, items: [] },
+      { repo: 'plumb', backpressure: { level: 'halt', count: 9 }, items: [{ item: 'PLB-1', state: 'blocked', blocked_detail: 'tests failed\nlong tail' }] },
+      { repo: 'quiet', backpressure: { level: 'ok', count: 0 }, items: [] },
+      { repo: 'tethered', backpressure: { level: 'ok', count: 1 }, items: [{ item: 'TTH-2', state: 'blocked', blocked_detail: 'needs a key' }] },
+    ],
+  });
+  const summary = attentionSummary(v);
+  assert.deepEqual(summary.general.map((g) => g.text), ['Check cert failed: expires soon']);
+  assert.deepEqual(summary.repos.map((r) => r.repo), ['plumb', 'kol-emet', 'tethered'], 'quiet repos are left out');
+  assert.deepEqual(summary.repos[0], { repo: 'plumb', kind: 'bad', pressure: { level: 'halt', count: 9 }, blocked: [{ id: 'PLB-1', why: 'tests failed' }] });
+  assert.equal(summary.repos[2].pressure, null);
+});
+
+test('clip drops the box’s own tail and cuts at a word', () => {
+  assert.equal(clip('short', 90), 'short');
+  assert.equal(clip('already-done: EXP-067 shipped every deliverable ... [+814 chars]', 90), 'already-done: EXP-067 shipped every deliverable');
+  const long = clip('one two three four five six seven eight nine ten eleven twelve', 30);
+  assert.ok(long.length <= 31 && long.endsWith('…'), long);
+  assert.ok(!/\s…$/.test(long));
+});
+
+test('a Fire button knows when its fire is running, the repo is busy, or a press waits (cancellable)', () => {
+  const live = {
+    running: [{ repo: 'plumb', item: 'PLB-1' }],
+    waiting: [{ id: '20261223T042500Z-ab12', repo: 'tethered', item: 'TTH-4' }],
+  };
+  assert.deepEqual(fireStatus(live, 'plumb'), { state: 'running' });
+  assert.deepEqual(fireStatus(live, 'plumb', 'PLB-1'), { state: 'running' });
+  assert.deepEqual(fireStatus(live, 'plumb', 'PLB-2'), { state: 'busy' });
+  assert.deepEqual(fireStatus(live, 'tethered', 'TTH-4'), { state: 'waiting', pressId: '20261223T042500Z-ab12' });
+  assert.deepEqual(fireStatus(live, 'tethered'), { state: 'waiting', pressId: '20261223T042500Z-ab12' });
+  assert.deepEqual(fireStatus(live, 'tethered', 'TTH-5'), { state: 'free' });
+  assert.deepEqual(fireStatus({}, 'quiet'), { state: 'free' });
+});
+
+test('cancel goes through with a press id, never a timer fire’s', () => {
+  assert.deepEqual(queueRequest({ action: 'cancel', id: '20261223T042500Z-ab12' }), { body: { action: 'cancel', id: '20261223T042500Z-ab12' } });
+  assert.ok(queueRequest({ action: 'cancel', id: 'timer-20261223' }).error);
+  assert.ok(queueRequest({ action: 'cancel' }).error);
+});
+
+test('hidden repos: stored forgivingly, toggled, and kept out of the view', () => {
+  assert.deepEqual(parseHidden('["leoai","bad name!",3]'), ['leoai', '3']);
+  assert.deepEqual(parseHidden('not json'), []);
+  assert.deepEqual(parseHidden(null), []);
+  assert.deepEqual(toggleHidden(['plumb'], 'leoai', true), ['leoai', 'plumb']);
+  assert.deepEqual(toggleHidden(['leoai', 'plumb'], 'leoai', true), ['leoai', 'plumb']);
+  assert.deepEqual(toggleHidden(['leoai', 'plumb'], 'leoai', false), ['plumb']);
+  const v = view({ repos: [{ repo: 'leoai', backpressure: { level: 'halt', count: 49 }, items: [] }, { repo: 'plumb', backpressure: { level: 'ok', count: 0 }, items: [] }] });
+  const { view: shown, hiddenRepos } = withoutHidden(v, ['leoai']);
+  assert.deepEqual(shown.repos.map((r) => r.repo), ['plumb']);
+  assert.deepEqual(hiddenRepos.map((r) => r.repo), ['leoai']);
+  assert.equal(verdict(shown).word === 'Needs you', false, 'a hidden stopped repo no longer turns the page red');
 });
