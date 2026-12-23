@@ -32,16 +32,72 @@ const v = Date.now().toString(36);
   .tone-bad { color: var(--bad); }
   .facts { color: var(--muted); font-size: .92rem; margin: 6px 0 0; }
   .facts b { color: var(--ink); font-weight: 600; }
+  /* The page uses the whole width (Daniel, 2026-12-23: "Make use of our width better"): on a
+     wide screen the repos fill the left and Needs you, Now, the fires and the checks stack on the
+     right, so the queues are on screen from the start. A phone reads them in that order too. */
+  main#app { max-width: 1800px; }
+  /* The routine card and Now share the top strip, and on a wide screen it stays pinned under the
+     header (Daniel, 2026-12-23: "Now Running should always be at the top and visible"). A long
+     Now scrolls inside itself rather than pushing the page down. */
+  .topband { display: grid; gap: 14px; margin-bottom: 14px; }
+  .topband > .card { margin: 0; min-width: 0; }
+  @media (min-width: 1100px) {
+    .topband { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: sticky; top: 52px; z-index: 4; padding: 8px 0; background: var(--bg); }
+    .topband > .area-now { max-height: 34vh; overflow: auto; }
+    /* A jump from Needs you lands below the pinned strip, not under it. */
+    .repos [id] { scroll-margin-top: calc(34vh + 90px); }
+  }
+  .area-now h2 { margin-top: 0; }
+  .layout { display: grid; gap: 14px; grid-template-areas: "needs" "repos" "fires" "checks"; }
+  .layout > * { min-width: 0; margin: 0; }
+  .area-needs { grid-area: needs; }
+  .area-repos { grid-area: repos; }
+  .area-fires { grid-area: fires; }
+  .area-checks { grid-area: checks; }
+  @media (min-width: 1100px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 27rem);
+      grid-template-rows: auto auto auto 1fr;
+      grid-template-areas: "repos needs" "repos fires" "repos checks" "repos .";
+      align-items: start;
+    }
+  }
+  .area-repos > h2 { margin-top: 0; }
+  .card h2 button.hide { margin-left: auto; color: var(--muted); }
+  details.hidden-repos { margin-top: 14px; }
+  details.hidden-repos > summary { cursor: pointer; color: var(--muted); }
+  details.hidden-repos .line button { margin-left: auto; }
   ul.att { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-  ul.att li { border-left: 3px solid var(--line); padding: 6px 10px; }
+  ul.att li { border-left: 3px solid var(--line); padding: 4px 10px; }
+  ul.att .head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  ul.att .head button { margin-left: auto; font-size: .85rem; padding: 2px 10px; }
+  ul.att details > summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+  ul.att details ul { margin: 4px 0 0; padding-left: 18px; font-size: .85rem; }
   ul.att li.bad { border-left-color: var(--bad); }
   ul.att li.warn { border-left-color: var(--warn); }
   .run { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 6px 0; }
   .run .sub, .line .sub, .item .sub { color: var(--muted); font-size: .85rem; }
   .run blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
-  .repos { display: grid; gap: 14px; align-items: start; margin-bottom: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-  .repos .card { margin: 0; }
-  .repos h2 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  /* Tiles (Daniel, 2026-12-23: "brick tiling or mosaic"): masonry by CSS columns, so a short card
+     sits right under the one above it instead of waiting for the tallest card in its row. */
+  .repos.tiles { columns: 300px; column-gap: 12px; }
+  .repos.tiles .card { break-inside: avoid; margin: 0 0 12px; padding: 12px 14px; }
+  .repos h2 { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 1.1rem; margin: 0 0 4px; }
+  .repos .card > .sub { margin: 0 0 4px; font-size: .85rem; }
+  /* List: one row per repo, its queue folded under it. */
+  .repos.list { display: grid; gap: 0; }
+  .repos.list details.repo { border-top: 1px solid var(--line); }
+  .repos.list details.repo > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 4px; }
+  .repos.list details.repo > summary b { font-size: 1.02rem; }
+  .repos.list details.repo > summary .counts { color: var(--muted); font-size: .85rem; }
+  .repos.list details.repo > summary .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+  .repos.list details.repo > summary button { font-size: .85rem; padding: 2px 10px; }
+  .repos.list details.repo > .body { padding: 0 4px 10px 18px; }
+  .repos-head { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+  .repos-head h2 { margin: 0; }
+  .view-toggle { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .view-toggle button { border: 0; border-radius: 0; padding: 5px 10px; background: transparent; color: var(--muted); display: inline-flex; line-height: 0; }
+  .view-toggle button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   details.bucket { border-top: 1px solid var(--line); }
   details.bucket > summary { cursor: pointer; padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; }
   details.bucket .help { color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
@@ -69,7 +125,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attention, verdict, usageLine, relative, firstLine, fireWords, auditParked } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, firstLine, fireWords, auditParked } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -84,6 +140,26 @@ const v = Date.now().toString(36);
   const notes = new Map<string, string>();
   let busy = false;
   let lastView: any = null;
+  // The live view being painted, for the Fire buttons (fireStatus).
+  let live: any = {};
+  // Fire presses the box accepted, by "repo|item", with when. The button stays off until the
+  // live view shows the fire (running, or waiting with a Cancel), or FIRED_HOLD_MS passes.
+  const fired = new Map<string, number>();
+  const FIRED_HOLD_MS = 90_000;
+  // Tiles or List for the repos, remembered on this device.
+  const LAYOUT_KEY = 'routineReposLayout';
+  // The toggle's icons: four uneven bricks for Tiles, three rows for List.
+  const TILES_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="6" height="8" rx="1"/><rect x="9" y="1" width="6" height="5" rx="1"/><rect x="1" y="11" width="6" height="4" rx="1"/><rect x="9" y="8" width="6" height="7" rx="1"/></svg>';
+  const LIST_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="2" width="14" height="3" rx="1"/><rect x="1" y="6.5" width="14" height="3" rx="1"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg>';
+  let reposLayout = readLayout();
+
+  function readLayout(): 'tiles' | 'list' {
+    try {
+      return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'tiles';
+    } catch {
+      return 'tiles';
+    }
+  }
 
   const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -121,8 +197,10 @@ const v = Date.now().toString(36);
     }
   }
 
-  function paint(view: any, loadError = '') {
-    const live = view.live ?? {};
+  function paint(fullView: any, loadError = '') {
+    // Hidden repos leave the verdict, Needs you and the grid; they wait in a list at the bottom.
+    const { view, hiddenRepos } = withoutHidden(fullView, fullView.hidden);
+    live = view.live ?? {};
     const status = live.status ?? {};
     const word = verdict(view);
     const gate = status.gate;
@@ -131,28 +209,81 @@ const v = Date.now().toString(36);
     const usageTone = status.usage?.unreadable ? ' class="tone-bad"' : '';
     const errorLine = loadError ? `<p class="error">Couldn’t refresh: ${escapeHtml(loadError)}</p>` : '';
     app.innerHTML = `
-      <section class="card">
-        <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span>${buttonHtml('fire:any', 'fire', { confirm: 'Run a fire now? It skips the away check and the 5-hour cap; the weekly reserve and the cap on fires at once still hold.', label: 'Fire now' })}</div>
+      <div class="topband">
+      <section class="card area-top">
+        <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span>${fireButton('fire:any', null, null, 'Fire now', 'Run a fire now? It skips the away check and the 5-hour cap; the weekly reserve and the cap on fires at once still hold.')}</div>
         <p class="note" data-note="fire:any">${escapeHtml(notes.get('fire:any') ?? '')}</p>
         <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
         <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
         ${errorLine}
       </section>
-      ${attentionHtml(view)}
       ${nowHtml(live)}
-      <h2>Repos</h2>
-      <div class="repos">${(view.repos ?? []).map(repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
-      ${firesHtml(live.fires ?? [])}
-      ${checksHtml(status.checks ?? [])}`;
+      </div>
+      <div class="layout">
+        ${attentionHtml(view)}
+        <div class="area-repos">
+          <div class="repos-head"><h2>Repos</h2>
+            <span class="view-toggle" role="group" aria-label="Show repos as">
+              <button type="button" data-layout="tiles" aria-pressed="${reposLayout === 'tiles'}" aria-label="Tiles" title="Tiles">${TILES_ICON}</button><button type="button" data-layout="list" aria-pressed="${reposLayout === 'list'}" aria-label="List" title="List">${LIST_ICON}</button>
+            </span></div>
+          <div class="repos ${reposLayout}">${(view.repos ?? []).map(reposLayout === 'list' ? repoRowHtml : repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
+          ${hiddenHtml(hiddenRepos)}
+        </div>
+        ${firesHtml(live.fires ?? [])}
+        ${checksHtml(status.checks ?? [])}
+      </div>`;
     wire();
   }
 
+  /** One line per repo that needs Daniel, with Ack all right there; blocked items fold away. */
   function attentionHtml(view: any): string {
-    const list = attention(view);
-    const body = list.length
-      ? `<ul class="att">${list.map((entry) => `<li class="${entry.kind}">${escapeHtml(entry.text)}</li>`).join('')}</ul>`
-      : '<p class="muted">Nothing.</p>';
-    return `<section class="card"><h2>Needs you</h2>${body}</section>`;
+    const summary = attentionSummary(view);
+    const general = summary.general.map((entry: any) => `<li class="${entry.kind}">${escapeHtml(entry.text)}</li>`);
+    const repos = summary.repos.map((entry: any) => {
+      const parts = [];
+      if (entry.pressure) {
+        const state = entry.pressure.level === 'halt' ? 'stopped' : 'slowing';
+        parts.push(`${state}, ${entry.pressure.count} to review`);
+      }
+      const key = `att:${entry.repo}`;
+      const repo = (view.repos ?? []).find((r: any) => r.repo === entry.repo);
+      const unreviewed = groupItems(repo?.items ?? []).find((g: any) => g.id === 'unreviewed')?.items.length ?? 0;
+      const ackAll = unreviewed > 0
+        ? buttonHtml(key, 'ack', { repo: entry.repo, confirm: `Ack all ${unreviewed} in ${entry.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })
+        : '';
+      let blocked = '';
+      if (entry.blocked.length) {
+        const openKey = `att:blocked:${entry.repo}`;
+        const open = openKeys.has(openKey) ? ' open' : '';
+        const rows = entry.blocked.map((b: any) => `<li><code>${escapeHtml(b.id)}</code> ${escapeHtml(b.why)}</li>`).join('');
+        blocked = `<details data-open-key="${escapeHtml(openKey)}"${open}><summary>${entry.blocked.length} blocked</summary><ul>${rows}</ul></details>`;
+      }
+      return `<li class="${entry.kind}">
+        <div class="head"><a href="#${escapeHtml(repoAnchor(entry.repo))}"><b>${escapeHtml(entry.repo)}</b></a><span class="sub">${escapeHtml(parts.join(' · '))}</span>${ackAll}</div>
+        <p class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</p>
+        ${blocked}</li>`;
+    });
+    const list = [...general, ...repos];
+    const body = list.length ? `<ul class="att">${list.join('')}</ul>` : '<p class="muted">Nothing.</p>';
+    return `<section class="card area-needs"><h2>Needs you</h2>${body}</section>`;
+  }
+
+  /** The repos hidden from the page, folded, each with Show. The routine still works them. */
+  function hiddenHtml(repos: any[]): string {
+    if (!repos.length) return '';
+    const open = openKeys.has('hidden') ? ' open' : '';
+    const rows = repos.map((repo: any) => {
+      const level = repo.backpressure?.level;
+      const state = level === 'halt' ? 'stopped' : level === 'warn' ? 'slowing' : '';
+      return `<div class="line"><b>${escapeHtml(repo.repo)}</b><span class="sub">${state}</span><button type="button" data-show="${escapeHtml(repo.repo)}">Show</button></div>`;
+    }).join('');
+    return `<details class="card hidden-repos" data-open-key="hidden"${open}><summary>Hidden from this page (${repos.length})</summary>
+      <p class="sub muted">Hidden here only: the routine still works them, and their fires still show under Now and Recent fires.</p>${rows}</details>`;
+  }
+
+  /** The id a repo's card carries, so a line in Needs you can jump to it. */
+  function repoAnchor(name: string): string {
+    return `repo-${String(name).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   }
 
   function nowHtml(live: any): string {
@@ -162,32 +293,55 @@ const v = Date.now().toString(36);
       return `<div class="run"><b>${escapeHtml(run.repo)}</b>${run.item ? ` · <code>${escapeHtml(run.item)}</code>` : ''} ${escapeHtml(run.title ?? '')}
         <div class="sub">${escapeHtml(run.phase ?? 'run')} · ${run.minutes_in ?? '?'} min in${run.turns != null ? ` · ${run.turns} turns` : ''}${tool}</div>${said}</div>`;
     }).join('');
-    const waiting = (live.waiting ?? []).map((w: any) => `<div class="line"><span>Fire now press waiting for a slot</span><span class="sub">${escapeHtml(relative(w.since))}${w.reason ? ` · ${escapeHtml(w.reason)}` : ''}</span></div>`).join('');
+    const waiting = (live.waiting ?? []).map((w: any) => {
+      const key = `cancel:${w.id}`;
+      const aim = w.repo ? ` on ${escapeHtml(w.repo)}${w.item ? ` · <code>${escapeHtml(w.item)}</code>` : ''}` : '';
+      const cancel = buttonHtml(key, 'cancel', { id: w.id, confirm: 'Cancel this press? It hasn’t claimed anything yet.', label: 'Cancel' });
+      return `<div class="line"><span>Fire now${aim}, waiting for a slot</span><span class="sub">${escapeHtml(relative(w.since))}${w.reason ? ` · ${escapeHtml(w.reason)}` : ''}</span>${cancel}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>`;
+    }).join('');
     const pending = (live.pending_edits ?? []).map((e: any) => `<div class="line"><span>${escapeHtml(e.action)} ${escapeHtml(e.id ?? e.title ?? '')}</span><span class="sub">${escapeHtml(e.repo)} · lands when the fire on it ends</span></div>`).join('');
     const body = running + waiting + pending || '<p class="muted">Nothing running.</p>';
-    return `<section class="card"><h2>Now</h2>${body}</section>`;
+    return `<section class="card area-now"><h2>Now</h2>${body}</section>`;
   }
 
-  function repoHtml(repo: any): string {
+  /** What a repo's card and its list row share: its buttons, badge, last-shipped line and lists. */
+  function repoParts(repo: any) {
     const groups = groupItems(repo.items ?? []);
     const unreviewed = groups.find((g: any) => g.id === 'unreviewed')?.items.length ?? 0;
     const ackKey = `repo:${repo.repo}`;
     const ackAll = unreviewed > 1
-      ? ` ${buttonHtml(ackKey, 'ack', { repo: repo.repo, confirm: `Ack all ${unreviewed} in ${repo.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })}`
+      ? buttonHtml(ackKey, 'ack', { repo: repo.repo, confirm: `Ack all ${unreviewed} in ${repo.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })
       : '';
-    const fire = ` ${buttonHtml(ackKey, 'fire', { repo: repo.repo, confirm: `Fire on ${repo.repo} now? It takes the next item in its line.`, label: 'Fire' })}`;
+    const fire = fireButton(ackKey, repo.repo, null, 'Fire', `Fire on ${repo.repo} now? It takes the next item in its line.`);
     const audit = auditParked(repo)
-      ? ` ${buttonHtml(ackKey, 'resupply', { repo: repo.repo, confirm: `Let ${repo.audit.id}, the backlog audit parked until ${repo.audit.not_before}, run on the next fire?`, label: 'Run audit now' })}`
+      ? buttonHtml(ackKey, 'resupply', { repo: repo.repo, confirm: `Let ${repo.audit.id}, the backlog audit parked until ${repo.audit.not_before}, run on the next fire?`, label: 'Run audit now' })
       : '';
     const pressure = repo.backpressure && repo.backpressure.level !== 'ok'
-      ? ` <span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
+      ? `<span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
       : '';
     const done = repo.last_completed ? `Last shipped ${escapeHtml(repo.last_completed.itemId)} ${escapeHtml(relative(repo.last_completed.at))}` : 'Nothing shipped yet';
     const buckets = groups.map((group: any) => bucketHtml(repo.repo, group)).join('') || '<p class="muted">Nothing open.</p>';
-    return `<section class="card"><h2>${escapeHtml(repo.repo)}${pressure}${fire}${ackAll}${audit}</h2>
-      <p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>
-      <p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>
-      ${buckets}</section>`;
+    const hide = `<button type="button" class="hide" data-hide="${escapeHtml(repo.repo)}" title="Hide ${escapeHtml(repo.repo)} from this page. The routine still works it.">Hide</button>`;
+    const counts = groups.map((group: any) => `${group.items.length} ${group.label.toLowerCase()}`).join(' · ');
+    const note = `<p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>`;
+    const meta = `<p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>`;
+    return { buttons: [fire, ackAll, audit].filter(Boolean).join(' '), pressure, buckets, hide, counts, note, meta };
+  }
+
+  function repoHtml(repo: any): string {
+    const part = repoParts(repo);
+    return `<section class="card" id="${escapeHtml(repoAnchor(repo.repo))}"><h2>${escapeHtml(repo.repo)} ${part.pressure} ${part.buttons} ${part.hide}</h2>
+      ${part.note}${part.meta}${part.buckets}</section>`;
+  }
+
+  /** The List view's row: name, badge and counts on one line, the queue folded under it. */
+  function repoRowHtml(repo: any): string {
+    const part = repoParts(repo);
+    const key = `repo-row:${repo.repo}`;
+    const open = openKeys.has(key) ? ' open' : '';
+    return `<details class="repo" id="${escapeHtml(repoAnchor(repo.repo))}" data-open-key="${escapeHtml(key)}"${open}>
+      <summary><b>${escapeHtml(repo.repo)}</b>${part.pressure}<span class="counts">${escapeHtml(part.counts)}</span><span class="acts">${part.buttons} ${part.hide}</span></summary>
+      <div class="body">${part.note}${part.meta}${part.buckets}</div></details>`;
   }
 
   function bucketHtml(repoName: string, group: any): string {
@@ -226,6 +380,7 @@ const v = Date.now().toString(36);
       : '';
     const buttons = itemActions(item).map((action) => {
       const confirm = ACTION_CONFIRM[action].replace('{id}', item.item);
+      if (action === 'fire') return fireButton(key, repoName, item.item, ACTION_LABEL.fire, confirm);
       return buttonHtml(key, action, { repo: repoName, id: item.item, confirm, label: ACTION_LABEL[action] });
     }).join('');
     const acts = buttons ? `<div class="acts">${buttons}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>` : '';
@@ -235,7 +390,7 @@ const v = Date.now().toString(36);
 
   function firesHtml(fires: any[]): string {
     const rows = fires.slice(0, 12).map((fire) => `<div class="line"><span class="sub">${escapeHtml(relative(fire.at))}</span><span>${escapeHtml(fire.picked ?? '—')}</span><span class="sub">${escapeHtml(fireWords(fire))}${fire.manual ? ' · Fire now' : ''}</span></div>`).join('');
-    return `<section class="card"><h2>Recent fires</h2>${rows || '<p class="muted">None recorded.</p>'}</section>`;
+    return `<section class="card area-fires"><h2>Recent fires</h2>${rows || '<p class="muted">None recorded.</p>'}</section>`;
   }
 
   function checksHtml(checks: any[]): string {
@@ -244,7 +399,24 @@ const v = Date.now().toString(36);
       const run = buttonHtml(key, 'check', { id: check.id, confirm: `Run ${check.id} now?`, label: 'Run' });
       return `<div class="line"><span class="${check.ok ? '' : 'tone-bad'}">${check.ok ? '' : '⚠ '}<code>${escapeHtml(check.id)}</code></span><span class="sub">${escapeHtml(check.summary ?? '')} · ${escapeHtml(relative(check.at))}</span>${run}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>`;
     }).join('');
-    return `<section class="card"><h2>Checks</h2>${rows || '<p class="muted">The box hasn’t sent any checks yet.</p>'}</section>`;
+    return `<section class="card area-checks"><h2>Checks</h2>${rows || '<p class="muted">The box hasn’t sent any checks yet.</p>'}</section>`;
+  }
+
+  /**
+   * A Fire button that knows where its fire is (server/routine.js fireStatus): off while a fire
+   * works the repo or the item, Cancel while a press aimed here waits for a slot, and off for a
+   * moment after a press the box accepted, until the live view catches up.
+   */
+  function fireButton(key: string, repo: string | null, item: string | null, label: string, confirm: string): string {
+    const status = repo ? fireStatus(live, repo, item) : { state: 'free' };
+    if (status.state === 'running') return '<button type="button" disabled>Running</button>';
+    if (status.state === 'busy') return '<button type="button" disabled title="One fire per repo, and this repo’s is on another item.">Repo busy</button>';
+    if (status.state === 'waiting') {
+      return buttonHtml(key, 'cancel', { id: (status as any).pressId, confirm: 'Cancel this press? It hasn’t claimed anything yet.', label: 'Cancel fire' });
+    }
+    const pressedAt = fired.get(`${repo ?? ''}|${item ?? ''}`);
+    if (pressedAt && Date.now() - pressedAt < FIRED_HOLD_MS) return '<button type="button" disabled>Fired, starting…</button>';
+    return buttonHtml(key, 'fire', { ...(repo ? { repo } : {}), ...(item ? { id: item } : {}), confirm, label });
   }
 
   type ButtonOptions = { repo?: string; id?: string; confirm: string; label: string };
@@ -289,6 +461,10 @@ const v = Date.now().toString(36);
         answer = await callApi(`/routine/reply/${answer.id}`);
       }
       setNote(key, answer.done ? firstLine(answer.reply.text) : 'Sent. The box hasn’t answered yet; the page will show the change once it does.');
+      // The box said "(exit 0)": the press is in, so its button goes quiet until the view shows it.
+      if (action === 'fire' && answer.done && /\(exit 0\)/.test(answer.reply.text ?? '')) {
+        fired.set(`${button.dataset.repo ?? ''}|${button.dataset.id ?? ''}`, Date.now());
+      }
     } catch (error) {
       setNote(key, reasonFor(error));
     } finally {
@@ -298,7 +474,38 @@ const v = Date.now().toString(36);
     await load();
   }
 
+  /** Hide a repo from the page or show it again; repainted at once, then saved. */
+  async function setHidden(repo: string, hidden: boolean) {
+    const before = lastView.hidden ?? [];
+    lastView.hidden = hidden ? [...before, repo] : before.filter((name: string) => name !== repo);
+    paint(lastView);
+    try {
+      const answer = await callApi('/routine/hidden', { method: 'POST', body: JSON.stringify({ repo, hidden }) });
+      lastView.hidden = answer.hidden;
+    } catch (error) {
+      lastView.hidden = before;
+      paint(lastView, reasonFor(error));
+    }
+  }
+
   function wire() {
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-layout]')) {
+      button.addEventListener('click', () => {
+        reposLayout = button.dataset.layout === 'list' ? 'list' : 'tiles';
+        try { localStorage.setItem(LAYOUT_KEY, reposLayout); } catch { /* private mode: this visit only */ }
+        paint(lastView);
+      });
+    }
+    // A button on a list row's summary line acts; it doesn't also fold or unfold the row.
+    for (const button of app.querySelectorAll<HTMLButtonElement>('summary button')) {
+      button.addEventListener('click', (event) => event.preventDefault());
+    }
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-hide]')) {
+      button.addEventListener('click', () => setHidden(button.dataset.hide!, true));
+    }
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-show]')) {
+      button.addEventListener('click', () => setHidden(button.dataset.show!, false));
+    }
     for (const details of app.querySelectorAll<HTMLDetailsElement>('details[data-open-key]')) {
       details.addEventListener('toggle', () => {
         const key = details.dataset.openKey!;
