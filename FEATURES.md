@@ -16,7 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [ ] **(SCS-009) Merge cloud branch claude/project-thread-g06ceg: shared documents on a project (PR 16)**
+- [ ] **(SCS-009) Merge cloud branch claude/project-thread-g06ceg: shared documents on a project (PR 16)** [priority]
   Merge origin/claude/project-thread-g06ceg into the worktree with --no-ff (PR
   https://github.com/SteadfastCode/SteadfastCode/pull/16). Approved by Daniel 2026-12-23. Follow the
   branch's checklist docs/go-live/2026-12-23-shared-documents.md. BEFORE the merge: run
