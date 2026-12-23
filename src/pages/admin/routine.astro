@@ -36,18 +36,29 @@ const v = Date.now().toString(36);
      wide screen the repos fill the left and Needs you, Now, the fires and the checks stack on the
      right, so the queues are on screen from the start. A phone reads them in that order too. */
   main#app { max-width: 1800px; }
-  .layout { display: grid; gap: 14px; grid-template-areas: "needs" "now" "repos" "fires" "checks"; }
+  /* The routine card and Now share the top strip, and on a wide screen it stays pinned under the
+     header (Daniel, 2026-12-23: "Now Running should always be at the top and visible"). A long
+     Now scrolls inside itself rather than pushing the page down. */
+  .topband { display: grid; gap: 14px; margin-bottom: 14px; }
+  .topband > .card { margin: 0; min-width: 0; }
+  @media (min-width: 1100px) {
+    .topband { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: sticky; top: 52px; z-index: 4; padding: 8px 0; background: var(--bg); }
+    .topband > .area-now { max-height: 34vh; overflow: auto; }
+    /* A jump from Needs you lands below the pinned strip, not under it. */
+    .repos [id] { scroll-margin-top: calc(34vh + 90px); }
+  }
+  .area-now h2 { margin-top: 0; }
+  .layout { display: grid; gap: 14px; grid-template-areas: "needs" "repos" "fires" "checks"; }
   .layout > * { min-width: 0; margin: 0; }
   .area-needs { grid-area: needs; }
-  .area-now { grid-area: now; }
   .area-repos { grid-area: repos; }
   .area-fires { grid-area: fires; }
   .area-checks { grid-area: checks; }
   @media (min-width: 1100px) {
     .layout {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 27rem);
-      grid-template-rows: auto auto auto auto 1fr;
-      grid-template-areas: "repos needs" "repos now" "repos fires" "repos checks" "repos .";
+      grid-template-rows: auto auto auto 1fr;
+      grid-template-areas: "repos needs" "repos fires" "repos checks" "repos .";
       align-items: start;
     }
   }
@@ -85,8 +96,8 @@ const v = Date.now().toString(36);
   .repos-head { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
   .repos-head h2 { margin: 0; }
   .view-toggle { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .view-toggle button { border: 0; border-radius: 0; font-size: .85rem; padding: 3px 12px; background: transparent; }
-  .view-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .view-toggle button { border: 0; border-radius: 0; padding: 5px 10px; background: transparent; color: var(--muted); display: inline-flex; line-height: 0; }
+  .view-toggle button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   details.bucket { border-top: 1px solid var(--line); }
   details.bucket > summary { cursor: pointer; padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; }
   details.bucket .help { color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
@@ -137,6 +148,9 @@ const v = Date.now().toString(36);
   const FIRED_HOLD_MS = 90_000;
   // Tiles or List for the repos, remembered on this device.
   const LAYOUT_KEY = 'routineReposLayout';
+  // The toggle's icons: four uneven bricks for Tiles, three rows for List.
+  const TILES_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="6" height="8" rx="1"/><rect x="9" y="1" width="6" height="5" rx="1"/><rect x="1" y="11" width="6" height="4" rx="1"/><rect x="9" y="8" width="6" height="7" rx="1"/></svg>';
+  const LIST_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="2" width="14" height="3" rx="1"/><rect x="1" y="6.5" width="14" height="3" rx="1"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg>';
   let reposLayout = readLayout();
 
   function readLayout(): 'tiles' | 'list' {
@@ -195,20 +209,22 @@ const v = Date.now().toString(36);
     const usageTone = status.usage?.unreadable ? ' class="tone-bad"' : '';
     const errorLine = loadError ? `<p class="error">Couldn’t refresh: ${escapeHtml(loadError)}</p>` : '';
     app.innerHTML = `
-      <section class="card">
+      <div class="topband">
+      <section class="card area-top">
         <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span>${fireButton('fire:any', null, null, 'Fire now', 'Run a fire now? It skips the away check and the 5-hour cap; the weekly reserve and the cap on fires at once still hold.')}</div>
         <p class="note" data-note="fire:any">${escapeHtml(notes.get('fire:any') ?? '')}</p>
         <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
         <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
         ${errorLine}
       </section>
+      ${nowHtml(live)}
+      </div>
       <div class="layout">
         ${attentionHtml(view)}
-        ${nowHtml(live)}
         <div class="area-repos">
           <div class="repos-head"><h2>Repos</h2>
             <span class="view-toggle" role="group" aria-label="Show repos as">
-              <button type="button" data-layout="tiles" aria-pressed="${reposLayout === 'tiles'}">Tiles</button><button type="button" data-layout="list" aria-pressed="${reposLayout === 'list'}">List</button>
+              <button type="button" data-layout="tiles" aria-pressed="${reposLayout === 'tiles'}" aria-label="Tiles" title="Tiles">${TILES_ICON}</button><button type="button" data-layout="list" aria-pressed="${reposLayout === 'list'}" aria-label="List" title="List">${LIST_ICON}</button>
             </span></div>
           <div class="repos ${reposLayout}">${(view.repos ?? []).map(reposLayout === 'list' ? repoRowHtml : repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
           ${hiddenHtml(hiddenRepos)}
