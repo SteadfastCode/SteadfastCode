@@ -628,9 +628,12 @@
   .doc-editing { background: none; padding-right: 0; }
   .doc-editing > :not(.doc-inline-edit, ul, ol) { display: none; }
   .doc-inline-edit { margin: 6px 0 10px; }
-  .doc-inline-edit textarea { width: 100%; min-height: 3.2em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; resize: vertical; }
+  .doc-inline-edit textarea { display: block; width: 100%; min-height: 3.2em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; resize: vertical; }
   .doc-inline-edit .error:empty { display: none; }
-  .doc-inline-edit .asset-actions { align-items: center; }
+  /* Save and Cancel sized like the format buttons, with room between them and the box. */
+  .doc-inline-edit .asset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; }
+  .doc-inline-edit .asset-actions button { padding: 6px 14px; font-size: .88rem; border-radius: 8px; }
+  .doc-inline-edit .doc-keys { margin-left: 6px; }
   .doc-keys { font-size: .82rem; }
   @media (hover: none) { .doc-keys { display: none; } }
   .doc-hint { margin: -4px 0 10px; font-size: .88rem; }
