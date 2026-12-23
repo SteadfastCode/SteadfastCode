@@ -3034,6 +3034,7 @@ export async function mountProject(o) {
           <label for="newdoctitle">Start a document</label>
           <input type="text" id="newdoctitle" maxlength="120" placeholder="Its name: Store setup checklist">
           <p class="asset-actions"><button type="button" id="newdoc">Start it</button> <label class="btn doc-file">Start from a .md file<input type="file" id="newdocfile" class="sr" accept=".md,.markdown,.txt,text/markdown,text/plain"></label></p>
+          <p class="muted doc-drop-hint">Or drop .md files anywhere on this card.</p>
           <p class="muted" id="docsaid" role="status"></p>
         </div>`;
       el.querySelector('#newdoctitle').value = typedTitle;
@@ -3069,17 +3070,27 @@ export async function mountProject(o) {
       // A blank one opens ready to write in; one from a file opens as it reads.
       await showDocument(started.id, { edit: !body });
     };
+    // A file becomes a document; the title typed in the box, if any, wins over the file's own.
+    const startFromFile = async (file, { typedTitle = '', open = true } = {}) => {
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      // The file's own "# Title" line names the document, so it isn't said twice on the page.
+      const heading = text.match(/^\s*#\s+(.+?)\s*#*\s*(?:\n|$)/);
+      const title = typedTitle || heading?.[1] || file.name.replace(/\.[^.]+$/, '');
+      const body = heading ? text.slice(heading[0].length).trim() : text;
+      if (open) {
+        await start(title, body);
+        return;
+      }
+      await change(routes.documents, { method: 'POST', body: JSON.stringify({ title, body }) });
+    };
     el.querySelector('#newdoc').onclick = () => start(el.querySelector('#newdoctitle').value, '');
     el.querySelector('#newdocfile').onchange = async (event) => {
       const [file] = event.target.files;
       if (!file) return;
-      const text = (await file.text()).replace(/^\uFEFF/, '');
       event.target.value = '';
-      // The file's own "# Title" line names the document, so it isn't said twice on the page.
-      const heading = text.match(/^\s*#\s+(.+?)\s*#*\s*(?:\n|$)/);
-      const title = el.querySelector('#newdoctitle').value.trim() || heading?.[1] || file.name.replace(/\.[^.]+$/, '');
-      await start(title, heading ? text.slice(heading[0].length).trim() : text);
+      await startFromFile(file, { typedTitle: el.querySelector('#newdoctitle').value.trim() });
     };
+    wireDocumentsDrop(el, startFromFile, said);
     el.querySelectorAll('[data-doc-share]').forEach((button) => {
       button.onclick = () => {
         const item = P.documents.find((one) => one.id === idOf(button));
@@ -3094,6 +3105,51 @@ export async function mountProject(o) {
         change(documentPath(idOf(button)), { method: 'DELETE' });
       };
     });
+  }
+
+  // Dropping .md files anywhere on the card starts a document from each (2026-12-23, Daniel: "Whole card drop zone").
+  const droppableDocument = (file) => /\.(md|markdown|txt)$/i.test(file.name) || /^text\/(markdown|plain)$/.test(file.type);
+  const draggingFiles = (event) => [...(event.dataTransfer?.types || [])].includes('Files');
+
+  function wireDocumentsDrop(el, startFromFile, said) {
+    // The card's section outlives each repaint, so its handlers are set, never stacked.
+    const lift = () => el.classList.remove('dropping');
+    el.ondragenter = (event) => {
+      if (!draggingFiles(event)) return;
+      event.preventDefault();
+      el.classList.add('dropping');
+    };
+    el.ondragover = (event) => {
+      if (!draggingFiles(event)) return;
+      // Without this the browser opens the file in the tab instead of handing it over.
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      el.classList.add('dropping');
+    };
+    el.ondragleave = (event) => {
+      // Moving between the card's own children fires dragleave too; only leaving the card counts.
+      if (!el.contains(event.relatedTarget)) lift();
+    };
+    el.ondrop = async (event) => {
+      if (!draggingFiles(event)) return;
+      event.preventDefault();
+      lift();
+      const files = [...event.dataTransfer.files];
+      const usable = files.filter(droppableDocument);
+      const skipped = files.length - usable.length;
+      if (!usable.length) {
+        said('Only Markdown or text files (.md, .txt) can become a document.');
+        return;
+      }
+      // One file opens as it reads, like the button; several are added to the list to open one by one.
+      if (usable.length === 1) {
+        const typedTitle = el.querySelector('#newdoctitle')?.value.trim() || '';
+        await startFromFile(usable[0], { typedTitle });
+      } else {
+        for (const file of usable) await startFromFile(file, { open: false });
+      }
+      if (skipped) said(`${skipped} file${skipped === 1 ? ' was' : 's were'} skipped: only .md and .txt files become documents.`);
+    };
   }
 
   /** Opens a document in the popup. */

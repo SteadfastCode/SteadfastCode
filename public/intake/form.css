@@ -592,3 +592,8 @@
   #dochelp code { white-space: nowrap; }
   .asset-add .doc-file { display: inline-block; font-weight: 400; margin: 0; }
   .doc-file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  /* Files dragged over the shared documents card: the whole card is the target. */
+  #documents.dropping { outline: 3px dashed var(--accent); outline-offset: -3px; background: var(--hover); }
+  #documents.dropping * { pointer-events: none; }
+  .doc-drop-hint { margin: 6px 0 0; font-size: .88rem; }
+  @media (hover: none) { .doc-drop-hint { display: none; } }
