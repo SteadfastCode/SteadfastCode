@@ -7,7 +7,11 @@
 // side's changes every 2 seconds. A field someone is typing in is never overwritten under them;
 // the other screen shows "<name> is editing" on it instead.
 
-import { renderMarkdown, tasksIn, questionsIn } from './markdown.js';
+// The helper is loaded with this script's own version (?v=<build>, from the page), so a browser
+// never pairs today's form with yesterday's helper. A plain './markdown.js' is cached under its
+// bare address (the zone hands it a 4-hour browser cache), and on 2026-12-23 a cached copy
+// without questionsIn stopped the whole project page at "Loading…" after a deploy.
+const { renderMarkdown, tasksIn, questionsIn } = await import(new URL('./markdown.js' + new URL(import.meta.url).search, import.meta.url).href);
 
 const POLL_MS = 2000;
 // The stages the build service reports (steadfast-ai scripts/client-builds.mjs, build_step 1–8).
