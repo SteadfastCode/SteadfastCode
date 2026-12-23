@@ -1,5 +1,5 @@
 // GET /api/admin/projects/:id/documents/:doc: a document with its body and its earlier versions.
-// PATCH: tick a line, save new words, share or unshare it, or put an earlier version back.
+// PATCH: tick a line, answer a question, save new words, share or unshare it, or put an earlier version back.
 // DELETE: take it off the project. The rules are server/documents.js.
 import { json } from '../../../_middleware.js';
 import { readDocument, changeDocument, removeDocument, listDocuments } from '../../../../../../server/documents.js';

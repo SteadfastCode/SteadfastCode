@@ -3,7 +3,10 @@
 // which line is the third task.
 //
 // It covers what a plan or a checklist needs: headings, paragraphs, lists inside lists, checklist
-// lines, tables, quotes, code, rules, bold, italic and links. Both sides can type anything into a
+// lines, tables, quotes, code, rules, bold, italic and links. One line of our own: a question to
+// answer in writing (2026-12-23, Daniel). `?? What's the store called?` draws a box to type in, and
+// the answer is kept in the document on the lines under it, each starting `>> `, so a downloaded
+// .md still reads as question and answer. Both sides can type anything into a
 // document, so every character is escaped before any markup is added, and a link may only be a web
 // or email address. HTML in a document shows as the text it is.
 
@@ -16,6 +19,8 @@ const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const QUOTE = /^\s*>\s?/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TASK = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s+)(.*)$/;
+const QUESTION = /^(\s*)\?\?\s+(.*\S)\s*$/;
+const ANSWER = /^\s*>>(?: |$)/;
 const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 const linesOf = (body) => String(body ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -53,6 +58,47 @@ export function tickTask(body, { index, text, done }) {
   return lines.join('\n');
 }
 
+/** Every question line, in order: { line, end, text, answer }. `end` is its last answer line. */
+export function questionsIn(body) {
+  const lines = linesOf(body);
+  const questions = [];
+  let inCode = false;
+  for (let line = 0; line < lines.length; line++) {
+    if (FENCE.test(lines[line])) {
+      inCode = !inCode;
+      continue;
+    }
+    const question = inCode ? null : lines[line].match(QUESTION);
+    if (!question) continue;
+    const answer = [];
+    let end = line;
+    while (end + 1 < lines.length && ANSWER.test(lines[end + 1])) answer.push(lines[++end].replace(/^\s*>> ?/, ''));
+    questions.push({ line, end, text: question[2], answer: answer.join('\n') });
+    line = end;
+  }
+  return questions;
+}
+
+/**
+ * The document with one question's answer written in. Like tickTask, `index` and `text` are what
+ * the writer saw; null when the question is gone or can't be told from another like it.
+ */
+export function answerQuestion(body, { index, text, answer }) {
+  const questions = questionsIn(body);
+  let question = questions[index];
+  if (question?.text !== text) {
+    const same = questions.filter((other) => other.text === text);
+    if (same.length !== 1) return null;
+    question = same[0];
+  }
+  const lines = linesOf(body);
+  const indent = lines[question.line].match(QUESTION)[1];
+  const words = String(answer ?? '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  const answerLines = words ? words.split('\n').map((one) => (one ? `${indent}>> ${one}` : `${indent}>>`)) : [];
+  lines.splice(question.line + 1, question.end - question.line, ...answerLines);
+  return lines.join('\n');
+}
+
 /** The inside of a line: code, links, bold and italic. */
 function inline(source) {
   // Finished pieces are set aside, so an address with an underscore isn't read as italics.
@@ -78,17 +124,27 @@ function inline(source) {
 
 const cellsOf = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
 
+const PENCIL = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+
 /**
- * The document as HTML. `canTick` leaves the checkboxes live; each carries its place in
- * `data-task`, which is the index tickTask takes.
+ * The document as HTML. `canTick` leaves the checkboxes and answer boxes live; each checkbox
+ * carries its place in `data-task`, the index tickTask takes, and each answer box its place in
+ * `data-question`, the index answerQuestion takes. `editable` marks every block and list item
+ * with the lines it came from (`data-lines="first-last"`) and gives it a pencil to edit just those.
  */
-export function renderMarkdown(body, { canTick = false } = {}) {
+export function renderMarkdown(body, { canTick = false, editable = false } = {}) {
   const lines = linesOf(body);
   const html = [];
   let at = 0;
   let taskCount = 0;
+  let questionCount = 0;
 
-  const startsBlock = (line) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || LIST_ITEM.test(line);
+  const pencil = (first, last) => (editable ? `<button type="button" class="doc-pencil" data-edit-lines="${first}-${last}" aria-label="Edit this part" title="Edit this part">${PENCIL}</button>` : '');
+  const lineMark = (first, last) => (editable ? ` data-lines="${first}-${last}"` : '');
+  /** A block wrapped so its pencil can sit at its right. */
+  const block = (first, inner) => (editable ? `<div class="doc-line"${lineMark(first, at - 1)}>${inner}${pencil(first, at - 1)}</div>` : inner);
+
+  const startsBlock = (line) => QUESTION.test(line) || FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || LIST_ITEM.test(line);
   const startsTable = (index) => !LIST_ITEM.test(lines[index]) && lines[index].includes('|') && index + 1 < lines.length && lines[index + 1].includes('-') && TABLE_DIVIDER.test(lines[index + 1]);
 
   function codeBlock() {
@@ -125,7 +181,7 @@ export function renderMarkdown(body, { canTick = false } = {}) {
         }
         if (item[1].length < depth || /\d/.test(item[2]) !== ordered) break;
         const task = line.match(TASK);
-        items.push({ words: [task ? task[4].trim() : item[3]], task: task ? { index: taskCount++, done: task[2] !== ' ' } : null, inside: [] });
+        items.push({ words: [task ? task[4].trim() : item[3]], task: task ? { index: taskCount++, done: task[2] !== ' ' } : null, inside: [], first: at, last: at });
         at += 1;
         continue;
       }
@@ -138,49 +194,70 @@ export function renderMarkdown(body, { canTick = false } = {}) {
       }
       if (/^\s/.test(line) && !startsBlock(line)) {
         items.at(-1).words.push(line.trim());
+        items.at(-1).last = at;
         at += 1;
         continue;
       }
       break;
     }
-    const itemHtml = ({ words, task, inside }) => {
+    const itemHtml = ({ words, task, inside, first, last }) => {
       const text = inline(words.join(' '));
-      if (!task) return `<li>${text}${inside.join('')}</li>`;
+      const marks = lineMark(first, last);
+      const edit = pencil(first, last);
+      if (!task) return editable ? `<li class="doc-line"${marks}><span class="doc-words">${text}</span>${edit}${inside.join('')}</li>` : `<li>${text}${inside.join('')}</li>`;
       const box = `<input type="checkbox" data-task="${task.index}"${task.done ? ' checked' : ''}${canTick ? '' : ' disabled'}>`;
-      return `<li class="doc-task${task.done ? ' done' : ''}"><label>${box}<span>${text}</span></label>${inside.join('')}</li>`;
+      return `<li class="doc-task${task.done ? ' done' : ''}${editable ? ' doc-line' : ''}"${marks}><label>${box}<span>${text}</span></label>${edit}${inside.join('')}</li>`;
     };
     const tag = ordered ? 'ol' : 'ul';
     const start = ordered && parseInt(marker, 10) !== 1 ? ` start="${parseInt(marker, 10)}"` : '';
     return `<${tag}${start}>${items.map(itemHtml).join('')}</${tag}>`;
   }
 
+  /** A question and the box its answer is typed in; the answer lines under it are part of it. */
+  function question() {
+    const text = lines[at].match(QUESTION)[2];
+    const answer = [];
+    at += 1;
+    while (at < lines.length && ANSWER.test(lines[at])) answer.push(lines[at++].replace(/^\s*>> ?/, ''));
+    const index = questionCount++;
+    const box = `<textarea id="doc-q${index}" data-question="${index}" rows="2" placeholder="${canTick ? 'Type your answer here' : 'Not answered yet'}"${canTick ? '' : ' disabled'}>${escapeHtml(answer.join('\n'))}</textarea>`;
+    return `<div class="doc-question"><label for="doc-q${index}">${inline(text)}</label>${box}<span class="doc-saved muted" data-question-said="${index}" role="status"></span></div>`;
+  }
+
   while (at < lines.length) {
     const line = lines[at];
+    const first = at;
     if (!line.trim()) {
       at += 1;
+    } else if (QUESTION.test(line)) {
+      const inner = question();
+      html.push(block(first, inner));
     } else if (FENCE.test(line)) {
-      html.push(codeBlock());
+      const inner = codeBlock();
+      html.push(block(first, inner));
     } else if (HEADING.test(line)) {
       const [, marks, words] = line.match(HEADING);
       // The document's own title is the h2 above it, so its headings start at h3.
       const level = Math.min(6, Math.max(3, marks.length + 1));
-      html.push(`<h${level}>${inline(words)}</h${level}>`);
       at += 1;
+      html.push(block(first, `<h${level}>${inline(words)}</h${level}>`));
     } else if (RULE.test(line)) {
-      html.push('<hr>');
       at += 1;
+      html.push(block(first, '<hr>'));
     } else if (startsTable(at)) {
-      html.push(table());
+      const inner = table();
+      html.push(block(first, inner));
     } else if (LIST_ITEM.test(line)) {
+      // Each item has its own pencil, so the list itself needs none.
       html.push(list());
     } else if (QUOTE.test(line)) {
       const quoted = [];
       while (at < lines.length && QUOTE.test(lines[at])) quoted.push(lines[at++].replace(QUOTE, ''));
-      html.push(`<blockquote><p>${inline(quoted.join(' '))}</p></blockquote>`);
+      html.push(block(first, `<blockquote><p>${inline(quoted.join(' '))}</p></blockquote>`));
     } else {
       const words = [lines[at++].trim()];
       while (at < lines.length && lines[at].trim() && !startsBlock(lines[at]) && !startsTable(at)) words.push(lines[at++].trim());
-      html.push(`<p>${inline(words.join(' '))}</p>`);
+      html.push(block(first, `<p>${inline(words.join(' '))}</p>`));
     }
   }
   return html.join('\n');
