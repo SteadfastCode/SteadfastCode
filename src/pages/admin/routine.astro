@@ -67,9 +67,26 @@ const v = Date.now().toString(36);
   .run { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 6px 0; }
   .run .sub, .line .sub, .item .sub { color: var(--muted); font-size: .85rem; }
   .run blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
-  .repos { display: grid; gap: 14px; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-  .repos .card { margin: 0; }
-  .repos h2 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  /* Tiles (Daniel, 2026-12-23: "brick tiling or mosaic"): masonry by CSS columns, so a short card
+     sits right under the one above it instead of waiting for the tallest card in its row. */
+  .repos.tiles { columns: 300px; column-gap: 12px; }
+  .repos.tiles .card { break-inside: avoid; margin: 0 0 12px; padding: 12px 14px; }
+  .repos h2 { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 1.1rem; margin: 0 0 4px; }
+  .repos .card > .sub { margin: 0 0 4px; font-size: .85rem; }
+  /* List: one row per repo, its queue folded under it. */
+  .repos.list { display: grid; gap: 0; }
+  .repos.list details.repo { border-top: 1px solid var(--line); }
+  .repos.list details.repo > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 4px; }
+  .repos.list details.repo > summary b { font-size: 1.02rem; }
+  .repos.list details.repo > summary .counts { color: var(--muted); font-size: .85rem; }
+  .repos.list details.repo > summary .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+  .repos.list details.repo > summary button { font-size: .85rem; padding: 2px 10px; }
+  .repos.list details.repo > .body { padding: 0 4px 10px 18px; }
+  .repos-head { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+  .repos-head h2 { margin: 0; }
+  .view-toggle { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .view-toggle button { border: 0; border-radius: 0; font-size: .85rem; padding: 3px 12px; background: transparent; }
+  .view-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   details.bucket { border-top: 1px solid var(--line); }
   details.bucket > summary { cursor: pointer; padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; }
   details.bucket .help { color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
@@ -118,6 +135,17 @@ const v = Date.now().toString(36);
   // live view shows the fire (running, or waiting with a Cancel), or FIRED_HOLD_MS passes.
   const fired = new Map<string, number>();
   const FIRED_HOLD_MS = 90_000;
+  // Tiles or List for the repos, remembered on this device.
+  const LAYOUT_KEY = 'routineReposLayout';
+  let reposLayout = readLayout();
+
+  function readLayout(): 'tiles' | 'list' {
+    try {
+      return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'tiles';
+    } catch {
+      return 'tiles';
+    }
+  }
 
   const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -178,8 +206,11 @@ const v = Date.now().toString(36);
         ${attentionHtml(view)}
         ${nowHtml(live)}
         <div class="area-repos">
-          <h2>Repos</h2>
-          <div class="repos">${(view.repos ?? []).map(repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
+          <div class="repos-head"><h2>Repos</h2>
+            <span class="view-toggle" role="group" aria-label="Show repos as">
+              <button type="button" data-layout="tiles" aria-pressed="${reposLayout === 'tiles'}">Tiles</button><button type="button" data-layout="list" aria-pressed="${reposLayout === 'list'}">List</button>
+            </span></div>
+          <div class="repos ${reposLayout}">${(view.repos ?? []).map(reposLayout === 'list' ? repoRowHtml : repoHtml).join('') || '<p class="muted">The box hasn’t sent any repos yet.</p>'}</div>
           ${hiddenHtml(hiddenRepos)}
         </div>
         ${firesHtml(live.fires ?? [])}
@@ -257,27 +288,44 @@ const v = Date.now().toString(36);
     return `<section class="card area-now"><h2>Now</h2>${body}</section>`;
   }
 
-  function repoHtml(repo: any): string {
+  /** What a repo's card and its list row share: its buttons, badge, last-shipped line and lists. */
+  function repoParts(repo: any) {
     const groups = groupItems(repo.items ?? []);
     const unreviewed = groups.find((g: any) => g.id === 'unreviewed')?.items.length ?? 0;
     const ackKey = `repo:${repo.repo}`;
     const ackAll = unreviewed > 1
-      ? ` ${buttonHtml(ackKey, 'ack', { repo: repo.repo, confirm: `Ack all ${unreviewed} in ${repo.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })}`
+      ? buttonHtml(ackKey, 'ack', { repo: repo.repo, confirm: `Ack all ${unreviewed} in ${repo.repo}? There is no undo.`, label: `Ack all ${unreviewed}` })
       : '';
-    const fire = ` ${fireButton(ackKey, repo.repo, null, 'Fire', `Fire on ${repo.repo} now? It takes the next item in its line.`)}`;
+    const fire = fireButton(ackKey, repo.repo, null, 'Fire', `Fire on ${repo.repo} now? It takes the next item in its line.`);
     const audit = auditParked(repo)
-      ? ` ${buttonHtml(ackKey, 'resupply', { repo: repo.repo, confirm: `Let ${repo.audit.id}, the backlog audit parked until ${repo.audit.not_before}, run on the next fire?`, label: 'Run audit now' })}`
+      ? buttonHtml(ackKey, 'resupply', { repo: repo.repo, confirm: `Let ${repo.audit.id}, the backlog audit parked until ${repo.audit.not_before}, run on the next fire?`, label: 'Run audit now' })
       : '';
     const pressure = repo.backpressure && repo.backpressure.level !== 'ok'
-      ? ` <span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
+      ? `<span class="badge tone-${repo.backpressure.level === 'halt' ? 'bad' : 'warn'}">${repo.backpressure.level === 'halt' ? 'stopped' : 'slowing'}</span>`
       : '';
     const done = repo.last_completed ? `Last shipped ${escapeHtml(repo.last_completed.itemId)} ${escapeHtml(relative(repo.last_completed.at))}` : 'Nothing shipped yet';
     const buckets = groups.map((group: any) => bucketHtml(repo.repo, group)).join('') || '<p class="muted">Nothing open.</p>';
-    const hide = ` <button type="button" class="hide" data-hide="${escapeHtml(repo.repo)}" title="Hide ${escapeHtml(repo.repo)} from this page. The routine still works it.">Hide</button>`;
-    return `<section class="card" id="${escapeHtml(repoAnchor(repo.repo))}"><h2>${escapeHtml(repo.repo)}${pressure}${fire}${ackAll}${audit}${hide}</h2>
-      <p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>
-      <p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>
-      ${buckets}</section>`;
+    const hide = `<button type="button" class="hide" data-hide="${escapeHtml(repo.repo)}" title="Hide ${escapeHtml(repo.repo)} from this page. The routine still works it.">Hide</button>`;
+    const counts = groups.map((group: any) => `${group.items.length} ${group.label.toLowerCase()}`).join(' · ');
+    const note = `<p class="note" data-note="${escapeHtml(ackKey)}">${escapeHtml(notes.get(ackKey) ?? '')}</p>`;
+    const meta = `<p class="sub muted">${done} · queue read ${escapeHtml(relative(repo.checked_at ?? repo.synced_at))}</p>`;
+    return { buttons: [fire, ackAll, audit].filter(Boolean).join(' '), pressure, buckets, hide, counts, note, meta };
+  }
+
+  function repoHtml(repo: any): string {
+    const part = repoParts(repo);
+    return `<section class="card" id="${escapeHtml(repoAnchor(repo.repo))}"><h2>${escapeHtml(repo.repo)} ${part.pressure} ${part.buttons} ${part.hide}</h2>
+      ${part.note}${part.meta}${part.buckets}</section>`;
+  }
+
+  /** The List view's row: name, badge and counts on one line, the queue folded under it. */
+  function repoRowHtml(repo: any): string {
+    const part = repoParts(repo);
+    const key = `repo-row:${repo.repo}`;
+    const open = openKeys.has(key) ? ' open' : '';
+    return `<details class="repo" id="${escapeHtml(repoAnchor(repo.repo))}" data-open-key="${escapeHtml(key)}"${open}>
+      <summary><b>${escapeHtml(repo.repo)}</b>${part.pressure}<span class="counts">${escapeHtml(part.counts)}</span><span class="acts">${part.buttons} ${part.hide}</span></summary>
+      <div class="body">${part.note}${part.meta}${part.buckets}</div></details>`;
   }
 
   function bucketHtml(repoName: string, group: any): string {
@@ -425,6 +473,17 @@ const v = Date.now().toString(36);
   }
 
   function wire() {
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-layout]')) {
+      button.addEventListener('click', () => {
+        reposLayout = button.dataset.layout === 'list' ? 'list' : 'tiles';
+        try { localStorage.setItem(LAYOUT_KEY, reposLayout); } catch { /* private mode: this visit only */ }
+        paint(lastView);
+      });
+    }
+    // A button on a list row's summary line acts; it doesn't also fold or unfold the row.
+    for (const button of app.querySelectorAll<HTMLButtonElement>('summary button')) {
+      button.addEventListener('click', (event) => event.preventDefault());
+    }
     for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-hide]')) {
       button.addEventListener('click', () => setHidden(button.dataset.hide!, true));
     }
