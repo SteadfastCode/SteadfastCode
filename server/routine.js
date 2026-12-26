@@ -20,7 +20,7 @@ export function routineApiBase(env) {
  * 2026-12-18: "the whole point is for me to be able to do things from the app"). Each is one typed
  * command on the box. Nothing here sends free text or starts a Claude session.
  */
-export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'cancel', 'retry', 'check', 'resupply'];
+export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'cancel', 'retry', 'check', 'resupply', 'settle'];
 
 const ITEM_ID = /^[A-Z]{2,4}-\d+$/;
 const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
@@ -63,6 +63,27 @@ export function queueRequest(input) {
     }
     return { body: { action, id } };
   }
+  if (action === 'settle') {
+    // Many open items at once, each settled the same way (the Needs you list, 2026-12-26).
+    const items = Array.isArray(input.items) ? [...new Set(input.items.map(String))] : [];
+    if (!repo) {
+      return { error: 'Settle needs a repo.' };
+    }
+    if (!items.length) {
+      return { error: 'Pick at least one item.' };
+    }
+    if (items.length > SETTLE_MAX) {
+      return { error: `At most ${SETTLE_MAX} items at once.` };
+    }
+    if (items.some((id) => !ITEM_ID.test(id))) {
+      return { error: 'Item ids look like SAI-123.' };
+    }
+    const as = String(input.as ?? '');
+    if (!SETTLE_WAYS[as]) {
+      return { error: 'Settle an item as routine, done or dropped.' };
+    }
+    return { body: { action, repo, items, as } };
+  }
   if (action === 'fire') {
     // Fire now: on its own, aimed at a repo, or aimed at one item in a repo.
     const item = input.id == null || input.id === '' ? null : String(input.id);
@@ -97,6 +118,53 @@ export function queueRequest(input) {
   const body = { action, repo, id };
   if (action === 'prioritize' && input.off === true) body.off = true;
   return { body };
+}
+
+/** How many items one tap settles. Kol-emet and the box hold the same line. */
+export const SETTLE_MAX = 60;
+
+/**
+ * The three things Daniel can do with an item that waits on him, with the words the page uses.
+ * `confirm` is the note under the button after the first tap; {what} is "TUR-001" or "5 items".
+ */
+export const SETTLE_WAYS = {
+  routine: { label: 'Give to the routine', confirm: 'Give {what} to the routine? It may take {them} on the next fire.' },
+  done: { label: 'I did it', confirm: 'Close {what} as done by you? {They} leave{s} the queue.' },
+  dropped: { label: 'Drop', confirm: 'Drop {what}? {They} leave{s} the queue undone, and anything waiting on {them} stops waiting.' },
+};
+
+/** A settle button's confirm line for one item (its id) or several (a count). */
+export function settleConfirm(way, ids) {
+  const one = ids.length === 1;
+  return SETTLE_WAYS[way].confirm
+    .replace('{what}', one ? ids[0] : `${ids.length} items`)
+    .replaceAll('{them}', one ? 'it' : 'them')
+    .replace('{They}', one ? 'It' : 'They')
+    .replace('{s}', one ? 's' : '');
+}
+
+/**
+ * Why an item waits on Daniel, as the box sorted it (steadfast-ai lib/routineFacts.js
+ * needsHumanReason), in the order the page lists them: the ones with an answer on record first.
+ * `could` marks the kinds the routine can usually just take.
+ */
+export const HUMAN_KINDS = [
+  { id: 'handed-back', label: 'A run handed these back', help: 'The routine tried and found it needs something it may not do. The reason is on each one. These want a session, or you.', could: false },
+  { id: 'off-limits', label: 'Off-limits to the routine', help: 'The text names a path or a service the routine may not change. Given to the routine, it would hand them straight back.', could: false },
+  { id: 'vetoed', label: 'You demoted these', help: 'You took these away from the routine yourself.', could: false },
+  { id: 'unexplained', label: 'No reason on record', help: 'Tagged when they were written, and nothing in the text is off-limits. If one doesn’t need a phone, a console or a decision from you, the routine can take it.', could: true },
+];
+
+/** A repo's needs-human items under HUMAN_KINDS, empty kinds left out. An unknown or missing kind reads as no reason on record. */
+export function groupHuman(items = []) {
+  const known = new Set(HUMAN_KINDS.map((kind) => kind.id));
+  const kindOf = (item) => (known.has(item.human_kind) ? item.human_kind : 'unexplained');
+  const groups = [];
+  for (const kind of HUMAN_KINDS) {
+    const inKind = items.filter((item) => kindOf(item) === kind.id);
+    if (inKind.length) groups.push({ ...kind, items: inKind });
+  }
+  return groups;
 }
 
 /** The order the buckets show in on a repo card, with what each one means. */

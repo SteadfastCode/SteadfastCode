@@ -103,6 +103,16 @@ const v = Date.now().toString(36);
   details.bucket .help { color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
   .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
   .item code, .line code { font-size: .85em; }
+  details.human > summary { cursor: pointer; display: flex; gap: 10px; align-items: flex-start; list-style: none; }
+  details.human > summary::-webkit-details-marker { display: none; }
+  details.human > summary input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; }
+  details.human[open] > summary { margin-bottom: 6px; }
+  details.human .why { margin: 0 0 6px; font-size: .9rem; }
+  .kind { margin: 0 0 12px; }
+  .kind-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; }
+  .kind-head button, .pickbar button { font-size: .85rem; padding: 4px 10px; }
+  .kind-head button { margin-left: auto; }
+  .pickbar { position: sticky; bottom: calc(var(--tabs-h, 0px) + 8px); z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin: 0 0 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--card); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
   .item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .item .acts button, .card h2 button, .topline button, .line button { font-size: .85rem; padding: 4px 10px; }
   .line button { margin-left: auto; }
@@ -125,7 +135,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, fireWords, auditParked } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -138,6 +148,8 @@ const v = Date.now().toString(36);
   const openKeys = new Set<string>();
   // A note under a button, by key, kept across repaints until the next one.
   const notes = new Map<string, string>();
+  // The needs-you items ticked for a bulk action, as "repo|id", kept across repaints.
+  const selected = new Set<string>();
   let busy = false;
   let lastView: any = null;
   // The live view being painted, for the Fire buttons (fireStatus).
@@ -347,10 +359,71 @@ const v = Date.now().toString(36);
   function bucketHtml(repoName: string, group: any): string {
     const key = `bucket:${repoName}:${group.id}`;
     const open = openKeys.has(key) ? ' open' : '';
+    const inside = group.id === 'needs-human'
+      ? humanHtml(repoName, group.items)
+      : `<p class="help">${escapeHtml(group.help)}</p>${group.items.map((item: any) => itemHtml(repoName, item)).join('')}`;
     return `<details class="bucket" data-open-key="${escapeHtml(key)}"${open}>
       <summary><span>${escapeHtml(group.label)}</span><b>${group.items.length}</b></summary>
-      <p class="help">${escapeHtml(group.help)}</p>
-      ${group.items.map((item: any) => itemHtml(repoName, item)).join('')}
+      ${inside}
+    </details>`;
+  }
+
+  /** The ids ticked in one repo, in the order the page lists them, no more than one tap may send. */
+  function selectedIn(repoName: string, items: any[]): string[] {
+    return items.map((item) => item.item).filter((id) => selected.has(`${repoName}|${id}`)).slice(0, SETTLE_MAX);
+  }
+
+  /** The three settle buttons, for one item (`id`) or for whatever is ticked in the repo. */
+  function settleButtons(key: string, repoName: string, ids: string[], single: boolean): string {
+    return Object.keys(SETTLE_WAYS).map((way) => {
+      const idAttr = single ? ` data-id="${escapeHtml(ids[0])}"` : '';
+      const confirm = escapeHtml(settleConfirm(way, ids));
+      return `<button type="button" data-key="${escapeHtml(key)}" data-action="settle" data-as="${way}" data-repo="${escapeHtml(repoName)}"${idAttr} data-confirm="${confirm}">${escapeHtml(SETTLE_WAYS[way].label)}</button>`;
+    }).join('');
+  }
+
+  /**
+   * What waits on Daniel in one repo (2026-12-26: "All I can do is look at a list. Tapping those
+   * does nothing."): sorted by why each is tagged, each row opening on its reason and its text,
+   * with a tick box so many can be settled in one go.
+   */
+  function humanHtml(repoName: string, items: any[]): string {
+    const barKey = `human:${repoName}`;
+    const picked = selectedIn(repoName, items);
+    // The bar rides the bottom of the screen while the list is in view, above the app's tabs, so
+    // it is in reach however far down the ticking went.
+    const bar = picked.length
+      ? `<div class="pickbar"><b>${picked.length} picked</b>${settleButtons(barKey, repoName, picked, false)}<button type="button" data-pick-none="${escapeHtml(repoName)}">Clear</button>
+          <span class="note" data-note="${escapeHtml(barKey)}">${escapeHtml(notes.get(barKey) ?? '')}</span></div>`
+      : `<p class="note" data-note="${escapeHtml(barKey)}">${escapeHtml(notes.get(barKey) ?? '')}</p>`;
+    const hint = '<p class="help">Tap one to read it and why it’s here. Tick several to deal with them together.</p>';
+    const kinds = groupHuman(items).map((kind: any) => {
+      const allPicked = kind.items.every((item: any) => selected.has(`${repoName}|${item.item}`));
+      const pickAll = `<button type="button" data-pick-kind="${escapeHtml(kind.id)}" data-pick-repo="${escapeHtml(repoName)}">${allPicked ? 'Untick all' : `Tick all ${kind.items.length}`}</button>`;
+      return `<div class="kind"><div class="kind-head"><b>${escapeHtml(kind.label)}</b><span class="sub">${kind.items.length}</span>${pickAll}</div>
+        <p class="help">${escapeHtml(kind.help)}</p>
+        ${kind.items.map((item: any) => humanItemHtml(repoName, item)).join('')}</div>`;
+    }).join('');
+    return `${hint}${kinds}${bar}`;
+  }
+
+  function humanItemHtml(repoName: string, item: any): string {
+    const key = `item:${repoName}:${item.item}`;
+    const openKey = `human-item:${repoName}:${item.item}`;
+    const pickKey = `${repoName}|${item.item}`;
+    const checked = selected.has(pickKey) ? ' checked' : '';
+    const why = item.why ? `<p class="why">${escapeHtml(item.why)}</p>` : '';
+    // A run's own account of why it handed the item back, when there is more than the one line.
+    const detail = item.blocked_detail && firstLine(item.blocked_detail) !== item.blocked_detail.trim()
+      ? `<pre>${escapeHtml(item.blocked_detail)}</pre>`
+      : '';
+    const text = item.body
+      ? `<pre>${escapeHtml(item.body)}</pre>`
+      : '<p class="sub">The box hasn’t sent this item’s text yet.</p>';
+    return `<details class="item human" data-open-key="${escapeHtml(openKey)}"${openKeys.has(openKey) ? ' open' : ''}>
+      <summary><input type="checkbox" data-pick="${escapeHtml(pickKey)}" aria-label="Pick ${escapeHtml(item.item)}"${checked}><span><code>${escapeHtml(item.item)}</code> ${escapeHtml(item.title)}</span></summary>
+      ${why}${detail}${text}
+      <div class="acts">${settleButtons(key, repoName, [item.item], true)}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>
     </details>`;
   }
 
@@ -445,7 +518,14 @@ const v = Date.now().toString(36);
       request.action = 'prioritize';
       request.off = true;
     }
-    if (action === 'ack' && button.dataset.id) {
+    // The ids a settle sends: the one on its own button, or everything ticked in its repo.
+    let settling: string[] = [];
+    if (action === 'settle') {
+      const repoItems = (lastView?.repos ?? []).find((r: any) => r.repo === button.dataset.repo)?.items ?? [];
+      settling = button.dataset.id ? [button.dataset.id] : selectedIn(button.dataset.repo!, repoItems);
+      request.items = settling;
+      request.as = button.dataset.as;
+    } else if (action === 'ack' && button.dataset.id) {
       request.items = [button.dataset.id];
       delete request.repo;
     } else if (button.dataset.id) {
@@ -461,6 +541,10 @@ const v = Date.now().toString(36);
         answer = await callApi(`/routine/reply/${answer.id}`);
       }
       setNote(key, answer.done ? answerLine(answer.reply.text) : 'Sent. The box hasn’t answered yet; the page will show the change once it does.');
+      // Settled items leave the ticked set, so the bar doesn't keep counting what is gone.
+      if (action === 'settle' && answer.done && /\(exit 0\)/.test(answer.reply.text ?? '')) {
+        for (const id of settling) selected.delete(`${button.dataset.repo}|${id}`);
+      }
       // The box said "(exit 0)": the press is in, so its button goes quiet until the view shows it.
       if (action === 'fire' && answer.done && /\(exit 0\)/.test(answer.reply.text ?? '')) {
         fired.set(`${button.dataset.repo ?? ''}|${button.dataset.id ?? ''}`, Date.now());
@@ -505,6 +589,38 @@ const v = Date.now().toString(36);
     }
     for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-show]')) {
       button.addEventListener('click', () => setHidden(button.dataset.show!, false));
+    }
+    // A tick box picks its item; it doesn't also open the row it sits on.
+    for (const box of app.querySelectorAll<HTMLInputElement>('input[data-pick]')) {
+      box.addEventListener('click', (event) => event.stopPropagation());
+      box.addEventListener('change', () => {
+        if (box.checked) selected.add(box.dataset.pick!);
+        else selected.delete(box.dataset.pick!);
+        paint(lastView);
+      });
+    }
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-pick-kind]')) {
+      button.addEventListener('click', () => {
+        const repoName = button.dataset.pickRepo!;
+        const repoItems = (lastView?.repos ?? []).find((r: any) => r.repo === repoName)?.items ?? [];
+        const needsYou = groupItems(repoItems).find((group: any) => group.id === 'needs-human')?.items ?? [];
+        const inKind = groupHuman(needsYou).find((kind: any) => kind.id === button.dataset.pickKind)?.items ?? [];
+        const keys = inKind.map((item: any) => `${repoName}|${item.item}`);
+        const allPicked = keys.every((key: string) => selected.has(key));
+        for (const key of keys) {
+          if (allPicked) selected.delete(key);
+          else selected.add(key);
+        }
+        paint(lastView);
+      });
+    }
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-pick-none]')) {
+      button.addEventListener('click', () => {
+        for (const key of [...selected]) {
+          if (key.startsWith(`${button.dataset.pickNone}|`)) selected.delete(key);
+        }
+        paint(lastView);
+      });
     }
     for (const details of app.querySelectorAll<HTMLDetailsElement>('details[data-open-key]')) {
       details.addEventListener('toggle', () => {
