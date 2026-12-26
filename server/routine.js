@@ -113,7 +113,10 @@ export const BUCKETS = [
 /** An item's bucket, falling back to its state for a box too old to send one. */
 export function bucketOf(item) {
   if (item.bucket) return item.bucket;
-  if (item.state === 'done') return item.acked ? null : 'unreviewed';
+  // Done, not acked, and merged: that is what the box counts as waiting for review. A done item
+  // with no merge on record (closed by hand, or blocked and then ticked off) has nothing to ack,
+  // and counting it made the button say "Ack all 44" beside "41 to review" (2026-12-26).
+  if (item.state === 'done') return item.acked || !item.completed_at ? null : 'unreviewed';
   if (item.state === 'blocked') return 'blocked';
   if (item.state === 'claimed') return 'claimed';
   if (item.needs_human) return 'needs-human';
@@ -328,6 +331,24 @@ export function relative(isoTime, now = Date.now()) {
 export function firstLine(text) {
   const line = String(text ?? '').split('\n').find((part) => part.trim());
   return line ? line.trim() : '';
+}
+
+/**
+ * What the box said a button did, for the note under it. The box's answer opens with the command
+ * it ran ("Ran `orchestrator ack …` (exit 0).") and then gives the command's own words. Daniel
+ * read that opening line alone as "did the acks go through?" (2026-12-26), so where the command
+ * answered in a sentence ("Acked 24 item(s): …") the note shows that. A command that answers in
+ * JSON, or says nothing, keeps the opening line.
+ */
+export function answerLine(text) {
+  const lines = String(text ?? '').split('\n').map((part) => part.trim()).filter(Boolean);
+  const opening = lines[0] ?? '';
+  if (!/^(Ran|Failed) `orchestrator /.test(opening)) return opening;
+  const said = lines[1] ?? '';
+  const isSentence = said && !/^[{[\]}"]/.test(said) && said !== '(no output)' && said !== 'stderr:';
+  if (!isSentence) return opening;
+  const words = clip(said, 110);
+  return opening.startsWith('Failed') ? `Failed: ${words}` : words;
 }
 
 /** What a fire's decision means, in words. */

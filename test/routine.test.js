@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { queueRequest, auditParked, groupItems, itemActions, attention, attentionSummary, clip, fireStatus, parseHidden, toggleHidden, withoutHidden, verdict, usageLine, relative, firstLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
+import { queueRequest, auditParked, groupItems, itemActions, attention, attentionSummary, clip, fireStatus, parseHidden, toggleHidden, withoutHidden, verdict, usageLine, relative, firstLine, answerLine, fireWords, routineApiBase, DEFAULT_ROUTINE_API } from '../server/routine.js';
 import { callRoutineApi } from '../server/routine-api.js';
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -53,7 +53,7 @@ test('items group in the order the page shows them, next-up in line order', () =
     { item: 'A-3', bucket: 'eligible', position: 2 },
     { item: 'A-1', bucket: 'eligible', position: 1 },
     { item: 'A-9', bucket: 'proposed' },
-    { item: 'A-5', state: 'done', acked: false },
+    { item: 'A-5', state: 'done', acked: false, completed_at: '2026-12-20T00:00:00Z' },
     { item: 'A-6', state: 'done', acked: true },
     { item: 'A-7', state: 'blocked' },
   ]);
@@ -208,4 +208,30 @@ test('hidden repos: stored forgivingly, toggled, and kept out of the view', () =
   assert.deepEqual(shown.repos.map((r) => r.repo), ['plumb']);
   assert.deepEqual(hiddenRepos.map((r) => r.repo), ['leoai']);
   assert.equal(verdict(shown).word === 'Needs you', false, 'a hidden stopped repo no longer turns the page red');
+});
+
+// 2026-12-26: Daniel acked six repos and the page answered each with the command it had run.
+test('the note under a button says what the box did, not which command it ran', () => {
+  const acked = 'Ran `orchestrator ack expiry-tracker --source bridge --text` (exit 0).\n\nAcked 2 item(s): EXP-119, EXP-120.\nexpiry-tracker: 2 acked · 4178408';
+  assert.equal(answerLine(acked), 'Acked 2 item(s): EXP-119, EXP-120.');
+  const nothing = 'Ran `orchestrator ack leoai --source bridge --text` (exit 0).\n\nAcked 0 item(s).\nleoai: 0 acked (nothing unreviewed)';
+  assert.equal(answerLine(nothing), 'Acked 0 item(s).');
+  const json = 'Ran `orchestrator queue promote plumb PLB-001 --confirm PLB-001` (exit 0).\n\n{\n  "ok": true\n}';
+  assert.equal(answerLine(json), 'Ran `orchestrator queue promote plumb PLB-001 --confirm PLB-001` (exit 0).');
+  const silent = 'Ran `orchestrator fire-now` (exit 0).\n\n(no output)';
+  assert.equal(answerLine(silent), 'Ran `orchestrator fire-now` (exit 0).');
+  const failed = 'Failed `orchestrator ack plumb --source bridge --text` (exit 1).\n\nplumb: nothing acked — push to main kept racing';
+  assert.equal(answerLine(failed), 'Failed: plumb: nothing acked — push to main kept racing');
+  assert.equal(answerLine('I could not handle that: unknown command'), 'I could not handle that: unknown command');
+  assert.ok(answerLine(`Ran \`orchestrator ack x --text\` (exit 0).\n\nAcked 40 item(s): ${Array.from({ length: 40 }, (_, i) => `EXP-${100 + i}`).join(', ')}.`).length <= 111);
+});
+
+test('a done item with no merge on record is not waiting for review', () => {
+  const items = [
+    { item: 'LEO-181', state: 'done', acked: false, completed_at: '2026-12-24T06:59:21Z' },
+    { item: 'LEO-005', state: 'done', acked: false, completed_at: null },
+    { item: 'LEO-100', state: 'done', acked: true, completed_at: '2026-12-01T00:00:00Z' },
+  ];
+  const unreviewed = groupItems(items).find((group) => group.id === 'unreviewed');
+  assert.deepEqual(unreviewed.items.map((item) => item.item), ['LEO-181']);
 });

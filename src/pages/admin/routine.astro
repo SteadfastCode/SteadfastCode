@@ -125,7 +125,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, firstLine, fireWords, auditParked } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, fireWords, auditParked } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -460,7 +460,7 @@ const v = Date.now().toString(36);
         setNote(key, answer.request_status === 'pending' ? 'Waiting for the box to pick it up…' : 'The box is on it…');
         answer = await callApi(`/routine/reply/${answer.id}`);
       }
-      setNote(key, answer.done ? firstLine(answer.reply.text) : 'Sent. The box hasn’t answered yet; the page will show the change once it does.');
+      setNote(key, answer.done ? answerLine(answer.reply.text) : 'Sent. The box hasn’t answered yet; the page will show the change once it does.');
       // The box said "(exit 0)": the press is in, so its button goes quiet until the view shows it.
       if (action === 'fire' && answer.done && /\(exit 0\)/.test(answer.reply.text ?? '')) {
         fired.set(`${button.dataset.repo ?? ''}|${button.dataset.id ?? ''}`, Date.now());
