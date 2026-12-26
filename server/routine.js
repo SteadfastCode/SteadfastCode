@@ -395,6 +395,25 @@ export function usageLine(usage) {
   return `5-hour ${pct(usage.fiveHourPct)} · week ${pct(usage.weeklyAllPct)}${cap}`;
 }
 
+/** How far, in pixels of finger travel, a pull must go before letting go refreshes the page. */
+export const PULL_TRIGGER_PX = 140;
+
+/**
+ * Pull down to refresh (Daniel, 2026-12-26). Given how far the finger has dragged down from the
+ * top of the page, where the "pull to refresh" strip sits and what it says. The strip follows at
+ * half the finger's speed and stops, so a long drag doesn't push it down the screen.
+ */
+export function pullState(dragPx) {
+  const drag = Math.max(0, Number(dragPx) || 0);
+  const ready = drag >= PULL_TRIGGER_PX;
+  return {
+    showing: drag > 8,
+    ready,
+    offsetPx: Math.round(Math.min(drag, PULL_TRIGGER_PX * 1.3) / 2),
+    label: ready ? 'Let go to refresh' : 'Pull to refresh',
+  };
+}
+
 /**
  * The supercharge line and its switch (Daniel, 2026-12-26: "allow the box to take on more to catch
  * up to weekly usage rates"). The box sends whether the mode is on and how far the week is behind
