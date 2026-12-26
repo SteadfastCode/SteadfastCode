@@ -447,7 +447,7 @@ export function superchargeCard(supercharge, now = Date.now()) {
     button: {
       on: true,
       label: 'Supercharge',
-      confirm: 'Turn supercharge on? Proposals skip the 2-day wait, the routine looks through the Needs you items nobody explained and takes the ones that don’t need you, and more runs go at once. The weekly pace and reserve stay as they are. It turns itself off when the week catches up or resets.',
+      confirm: 'Turn supercharge on? Proposals skip the 2-day wait, the routine looks through the Needs you items nobody explained and takes the ones that don’t need you, and more runs go at once, on Fable while its own week has room. The weekly pace and reserve stay as they are. It turns itself off when the week catches up or resets.',
     },
   };
 }
