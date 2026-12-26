@@ -118,6 +118,14 @@ const v = Date.now().toString(36);
   .line button { margin-left: auto; }
   button.arming { color: var(--warn); border-color: var(--warn); }
   .item pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: 6px 0 0; }
+  /* Pull down to refresh: the strip that follows the finger. The page keeps its own overscroll so
+     a phone browser's built-in pull-to-reload doesn't fire as well and reload the whole page. */
+  html { overscroll-behavior-y: contain; }
+  .pull { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; z-index: 20; translate: -50% -60px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: .85rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; }
+  .pull.showing { opacity: 1; }
+  .pull.ready { color: var(--ink); border-color: var(--accent); }
+  .pull.settling { transition: translate .2s ease, opacity .2s ease; }
+  @media (prefers-reduced-motion: reduce) { .pull.settling { transition: none; } }
   .supercharge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   .supercharge .facts { margin: 0; flex: 1 1 260px; }
   .note { color: var(--muted); font-size: .85rem; flex-basis: 100%; }
@@ -131,13 +139,14 @@ const v = Date.now().toString(36);
 </head>
 <body>
 <header class="admin-head stick"><div class="in"><span class="mark">Steadfast Code <span class="muted">admin</span></span><nav aria-label="Admin"><a href="/admin">Intake</a><a href="/admin/leads">Leads</a><a href="/admin/inbox">Inbox</a><a href="/admin/care">Care plans</a><a href="/admin/complaints">Complaints</a><a href="/admin/routine" aria-current="page">Routine</a><a href="/admin/usage">Usage</a></nav></div></header>
+<div class="pull" id="pull" role="status" aria-live="polite"></div>
 <main id="app"><p class="muted">Loading…</p></main>
 <script>
   // /admin/routine, written to be read; Astro bundles and minifies it for the build. The page
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, superchargeCard, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, superchargeCard, pullState, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -196,9 +205,10 @@ const v = Date.now().toString(36);
     return error instanceof Error ? error.message : String(error);
   }
 
-  async function load() {
+  async function load(asked = false) {
     // A button waiting for its second tap would lose it to a repaint; the next tick will do.
-    if (busy || app.querySelector('button.arming')) return;
+    // A pull is Daniel asking, so it repaints anyway and the half-pressed button starts over.
+    if (busy || (!asked && app.querySelector('button.arming'))) return;
     try {
       lastView = await callApi('/routine');
       paint(lastView);
@@ -691,6 +701,69 @@ const v = Date.now().toString(36);
       });
     }
   }
+
+  // ---- pull down to refresh ----
+  // Starts only with the page at its very top and one finger down. The strip follows the finger;
+  // letting go past the line fetches the view now instead of waiting for the next 15-second tick.
+  const pull = document.getElementById('pull')!;
+  let pullFrom: number | null = null;
+  let pullDrag = 0;
+
+  function showPull(drag: number) {
+    const state = pullState(drag);
+    pull.classList.remove('settling');
+    pull.classList.toggle('showing', state.showing);
+    pull.classList.toggle('ready', state.ready);
+    pull.textContent = state.label;
+    pull.style.translate = `-50% ${state.offsetPx - 60}px`;
+  }
+
+  function hidePull() {
+    pull.classList.add('settling');
+    pull.classList.remove('showing', 'ready');
+    pull.style.translate = '';
+  }
+
+  document.addEventListener('touchstart', (event) => {
+    const atTop = window.scrollY <= 0;
+    // A list that scrolls inside the page (Now, on a wide screen) keeps its own drag.
+    const inner = (event.target as HTMLElement).closest?.('.area-now');
+    const innerScrolled = inner ? inner.scrollTop > 0 : false;
+    pullFrom = atTop && !innerScrolled && event.touches.length === 1 ? event.touches[0].clientY : null;
+    pullDrag = 0;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (event) => {
+    if (pullFrom == null) return;
+    pullDrag = event.touches[0].clientY - pullFrom;
+    // Scrolled away from the top mid-drag: this is a scroll, not a pull.
+    if (window.scrollY > 0) {
+      pullFrom = null;
+      hidePull();
+      return;
+    }
+    showPull(pullDrag);
+  }, { passive: true });
+
+  async function endPull() {
+    if (pullFrom == null) return;
+    const ready = pullState(pullDrag).ready;
+    pullFrom = null;
+    pullDrag = 0;
+    if (!ready) {
+      hidePull();
+      return;
+    }
+    pull.classList.remove('ready');
+    pull.textContent = 'Refreshing…';
+    await load(true);
+    hidePull();
+  }
+  document.addEventListener('touchend', endPull);
+  document.addEventListener('touchcancel', () => {
+    pullFrom = null;
+    hidePull();
+  });
 
   load();
   window.setInterval(() => {

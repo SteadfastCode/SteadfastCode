@@ -308,3 +308,14 @@ test('supercharge: the page offers the switch only when the week is behind, and 
   assert.ok(queueRequest({ action: 'supercharge' }).error);
   assert.ok(queueRequest({ action: 'supercharge', on: 'true' }).error);
 });
+
+// Daniel, 2026-12-26: "add a pull down to refresh on the routine view in the app."
+test('pull to refresh: nothing for a twitch, a label while pulling, ready past the line', async () => {
+  const { pullState, PULL_TRIGGER_PX } = await import('../server/routine.js');
+  assert.deepEqual(pullState(0), { showing: false, ready: false, offsetPx: 0, label: 'Pull to refresh' });
+  assert.equal(pullState(-40).showing, false, 'dragging up is not a pull');
+  assert.deepEqual(pullState(60), { showing: true, ready: false, offsetPx: 30, label: 'Pull to refresh' });
+  assert.deepEqual(pullState(PULL_TRIGGER_PX), { showing: true, ready: true, offsetPx: 70, label: 'Let go to refresh' });
+  assert.equal(pullState(900).offsetPx, 91, 'the strip stops instead of following a long drag down the screen');
+  assert.equal(pullState('junk').showing, false);
+});
