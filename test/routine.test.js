@@ -235,3 +235,34 @@ test('a done item with no merge on record is not waiting for review', () => {
   const unreviewed = groupItems(items).find((group) => group.id === 'unreviewed');
   assert.deepEqual(unreviewed.items.map((item) => item.item), ['LEO-181']);
 });
+
+// 2026-12-26: "Needs you needs updated. All I can do is look at a list."
+test('settle: many ids, one of three ways, checked before it leaves the site', async () => {
+  const { SETTLE_MAX, settleConfirm } = await import('../server/routine.js');
+  assert.deepEqual(queueRequest({ action: 'settle', repo: 'turtillery', items: ['TUR-001', 'TUR-002', 'TUR-001'], as: 'routine' }), { body: { action: 'settle', repo: 'turtillery', items: ['TUR-001', 'TUR-002'], as: 'routine' } });
+  assert.ok(queueRequest({ action: 'settle', repo: 'turtillery', items: ['TUR-001'], as: 'delete' }).error);
+  assert.ok(queueRequest({ action: 'settle', repo: 'turtillery', items: [], as: 'done' }).error);
+  assert.ok(queueRequest({ action: 'settle', items: ['TUR-001'], as: 'done' }).error);
+  assert.ok(queueRequest({ action: 'settle', repo: 'turtillery', items: ['rm -rf'], as: 'done' }).error);
+  assert.ok(queueRequest({ action: 'settle', repo: 'turtillery', items: Array.from({ length: SETTLE_MAX + 1 }, (_, i) => `TUR-${i + 1}`), as: 'dropped' }).error);
+  assert.equal(settleConfirm('routine', ['TUR-001']), 'Give TUR-001 to the routine? It may take it on the next fire.');
+  assert.equal(settleConfirm('done', ['TUR-001', 'TUR-002']), 'Close 2 items as done by you? They leave the queue.');
+  assert.equal(settleConfirm('dropped', ['TUR-001']), 'Drop TUR-001? It leaves the queue undone, and anything waiting on it stops waiting.');
+});
+
+test('what waits on Daniel is sorted by why, and an item with no kind reads as no reason on record', async () => {
+  const { groupHuman } = await import('../server/routine.js');
+  const groups = groupHuman([
+    { item: 'A-1', human_kind: 'unexplained' },
+    { item: 'A-2', human_kind: 'handed-back' },
+    { item: 'A-3', human_kind: null },
+    { item: 'A-4', human_kind: 'off-limits' },
+    { item: 'A-5', human_kind: 'something-new' },
+  ]);
+  assert.deepEqual(groups.map((group) => [group.id, group.items.map((item) => item.item)]), [
+    ['handed-back', ['A-2']],
+    ['off-limits', ['A-4']],
+    ['unexplained', ['A-1', 'A-3', 'A-5']],
+  ]);
+  assert.equal(groups.at(-1).could, true);
+});
