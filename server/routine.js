@@ -20,7 +20,7 @@ export function routineApiBase(env) {
  * 2026-12-18: "the whole point is for me to be able to do things from the app"). Each is one typed
  * command on the box. Nothing here sends free text or starts a Claude session.
  */
-export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'cancel', 'retry', 'check', 'resupply', 'settle'];
+export const QUEUE_ACTIONS = ['promote', 'demote', 'prioritize', 'ack', 'fire', 'cancel', 'retry', 'check', 'resupply', 'settle', 'supercharge'];
 
 const ITEM_ID = /^[A-Z]{2,4}-\d+$/;
 const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
@@ -54,6 +54,13 @@ export function queueRequest(input) {
     if (repo) body.repo = repo;
     if (items.length) body.items = items;
     return { body };
+  }
+  if (action === 'supercharge') {
+    // The box's catch-up mode: on or off. What the mode means and when it ends is the box's.
+    if (typeof input.on !== 'boolean') {
+      return { error: 'Supercharge is either on or off.' };
+    }
+    return { body: { action, on: input.on } };
   }
   if (action === 'cancel') {
     // Cancel a Fire-now press that hasn't claimed yet; the box says no once it has.
@@ -386,6 +393,44 @@ export function usageLine(usage) {
   const pct = (n) => (n == null ? '—' : `${n}%`);
   const cap = usage.weeklyCapPct != null ? ` (routine stops at ${pct(usage.weeklyCapPct)})` : '';
   return `5-hour ${pct(usage.fiveHourPct)} · week ${pct(usage.weeklyAllPct)}${cap}`;
+}
+
+/**
+ * The supercharge line and its switch (Daniel, 2026-12-26: "allow the box to take on more to catch
+ * up to weekly usage rates"). The box sends whether the mode is on and how far the week is behind
+ * its pace; this turns that into one sentence, a button and what the first tap says.
+ * Returns null for a box that sends no card yet, and no button when there is nothing to catch up.
+ */
+export function superchargeCard(supercharge, now = Date.now()) {
+  if (!supercharge || typeof supercharge.on !== 'boolean') return null;
+  const pct = (n) => (n == null ? 'unknown' : `${n}%`);
+  const standing = supercharge.weeklyPct == null
+    ? `The week’s usage hasn’t been read yet; the pace is ${pct(supercharge.pacePct)}`
+    : `The week is at ${pct(supercharge.weeklyPct)} against a pace of ${pct(supercharge.pacePct)}`;
+  const within = supercharge.endsWhenWithinPct ?? 3;
+  if (supercharge.on) {
+    const released = supercharge.released ? ` It has sent ${supercharge.released} Needs you ${supercharge.released === 1 ? 'item' : 'items'} back to the routine.` : '';
+    return {
+      on: true,
+      line: `Supercharge is on, since ${relative(supercharge.onAt, now)}. ${standing}.${released} It turns itself off within ${within} points of the pace, or at the weekly reset.`,
+      button: { on: false, label: 'Turn supercharge off', confirm: 'Turn supercharge off? The routine goes back to its normal limits. What it already took on stays.' },
+    };
+  }
+  const ended = supercharge.lastOff ? ` Supercharge last ended ${relative(supercharge.lastOff.at, now)}: ${supercharge.lastOff.reason}.` : '';
+  const behind = supercharge.behindPct;
+  if (behind == null || behind <= within) {
+    const where = behind == null ? `${standing}.` : `${standing}, so there is nothing to catch up.`;
+    return { on: false, line: `${where}${ended}`, button: null };
+  }
+  return {
+    on: false,
+    line: `${standing}: ${behind} points behind.${ended}`,
+    button: {
+      on: true,
+      label: 'Supercharge',
+      confirm: 'Turn supercharge on? Proposals skip the 2-day wait, the routine looks through the Needs you items nobody explained and takes the ones that don’t need you, and more runs go at once. The weekly pace and reserve stay as they are. It turns itself off when the week catches up or resets.',
+    },
+  };
 }
 
 /** "3 min ago", "in 6 min", "just now": for a page glanced at, not read. */
