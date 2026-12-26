@@ -275,3 +275,36 @@ test('a blocked item whose run found the work already there is recognised by its
   assert.equal(alreadyDone({ blocked_detail: 'run failed (exit 1) (after 15 min)' }), false);
   assert.equal(alreadyDone({ blocked_detail: null }), false);
 });
+
+// Daniel, 2026-12-26: "Add a supercharge mode where I can allow the box to take on more to catch
+// up to weekly usage rates."
+test('supercharge: the page offers the switch only when the week is behind, and says what it does', async () => {
+  const { superchargeCard, queueRequest } = await import('../server/routine.js');
+  const now = Date.parse('2026-12-26T06:00:00Z');
+  assert.equal(superchargeCard(null), null);
+  assert.equal(superchargeCard(undefined), null);
+
+  const behind = superchargeCard({ on: false, pacePct: 86.7, weeklyPct: 35, behindPct: 51.7, endsWhenWithinPct: 3, lastOff: null }, now);
+  assert.equal(behind.line, 'The week is at 35% against a pace of 86.7%: 51.7 points behind.');
+  assert.equal(behind.button.on, true);
+  assert.equal(behind.button.label, 'Supercharge');
+  assert.match(behind.button.confirm, /weekly pace and reserve stay/);
+
+  const onPace = superchargeCard({ on: false, pacePct: 40, weeklyPct: 39, behindPct: 1, endsWhenWithinPct: 3, lastOff: { at: '2026-12-26T04:00:00Z', reason: 'caught up: the week is at 38% and the pace is 40%' } }, now);
+  assert.equal(onPace.button, null);
+  assert.match(onPace.line, /nothing to catch up\. Supercharge last ended 2 h ago: caught up/);
+
+  const running = superchargeCard({ on: true, onAt: '2026-12-26T05:30:00Z', pacePct: 86.7, weeklyPct: 41, behindPct: 45.7, endsWhenWithinPct: 3, released: 7 }, now);
+  assert.equal(running.on, true);
+  assert.match(running.line, /^Supercharge is on, since 30 min ago\. The week is at 41% against a pace of 86\.7%\. It has sent 7 Needs you items back to the routine\./);
+  assert.deepEqual([running.button.on, running.button.label], [false, 'Turn supercharge off']);
+
+  // No reading yet: say so and offer nothing.
+  const unknown = superchargeCard({ on: false, pacePct: 50, weeklyPct: null, behindPct: null }, now);
+  assert.deepEqual([unknown.button, unknown.line], [null, 'The week’s usage hasn’t been read yet; the pace is 50%.']);
+
+  assert.deepEqual(queueRequest({ action: 'supercharge', on: true }), { body: { action: 'supercharge', on: true } });
+  assert.deepEqual(queueRequest({ action: 'supercharge', on: false }), { body: { action: 'supercharge', on: false } });
+  assert.ok(queueRequest({ action: 'supercharge' }).error);
+  assert.ok(queueRequest({ action: 'supercharge', on: 'true' }).error);
+});

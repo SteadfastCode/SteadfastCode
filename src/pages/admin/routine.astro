@@ -118,6 +118,8 @@ const v = Date.now().toString(36);
   .line button { margin-left: auto; }
   button.arming { color: var(--warn); border-color: var(--warn); }
   .item pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: 6px 0 0; }
+  .supercharge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .supercharge .facts { margin: 0; flex: 1 1 260px; }
   .note { color: var(--muted); font-size: .85rem; flex-basis: 100%; }
   .note:empty { display: none; }
   .line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
@@ -135,7 +137,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, superchargeCard, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -226,6 +228,7 @@ const v = Date.now().toString(36);
         <div class="topline"><h1>Routine</h1><span class="chip tone-${word.tone}">${word.word}</span>${fireButton('fire:any', null, null, 'Fire now', 'Run a fire now? It skips the away check and the 5-hour cap; the weekly reserve and the cap on fires at once still hold.')}</div>
         <p class="note" data-note="fire:any">${escapeHtml(notes.get('fire:any') ?? '')}</p>
         <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
+        ${superchargeHtml(status.supercharge)}
         <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
         ${errorLine}
       </section>
@@ -245,6 +248,21 @@ const v = Date.now().toString(36);
         ${checksHtml(status.checks ?? [])}
       </div>`;
     wire();
+  }
+
+  /** The catch-up mode: where the week stands against its pace, and the switch when there is one. */
+  function superchargeHtml(supercharge: any): string {
+    const card = superchargeCard(supercharge);
+    if (!card) return '';
+    const key = 'supercharge';
+    const button = card.button
+      ? `<button type="button" data-key="${key}" data-action="supercharge" data-on="${card.button.on}" data-confirm="${escapeHtml(card.button.confirm)}">${escapeHtml(card.button.label)}</button>`
+      : '';
+    return `<div class="supercharge${card.on ? ' on' : ''}">
+        <p class="facts">${card.on ? '<span class="chip tone-warn">Supercharged</span> ' : ''}${escapeHtml(card.line)}</p>
+        ${button}
+        <p class="note" data-note="${key}">${escapeHtml(notes.get(key) ?? '')}</p>
+      </div>`;
   }
 
   /** One line per repo that needs Daniel, with Ack all right there; blocked items fold away. */
@@ -532,6 +550,9 @@ const v = Date.now().toString(36);
     const action = button.dataset.action!;
     const request: Record<string, unknown> = { action };
     if (button.dataset.repo) request.repo = button.dataset.repo;
+    if (action === 'supercharge') {
+      request.on = button.dataset.on === 'true';
+    }
     if (action === 'unprioritize') {
       request.action = 'prioritize';
       request.off = true;
