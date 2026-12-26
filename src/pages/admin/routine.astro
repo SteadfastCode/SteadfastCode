@@ -135,7 +135,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
-  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
+  import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
   // How long a button waits for its second tap before it forgets the first.
@@ -361,7 +361,7 @@ const v = Date.now().toString(36);
     const open = openKeys.has(key) ? ' open' : '';
     const inside = group.id === 'needs-human'
       ? humanHtml(repoName, group.items)
-      : `<p class="help">${escapeHtml(group.help)}</p>${group.items.map((item: any) => itemHtml(repoName, item)).join('')}`;
+      : `<p class="help">${escapeHtml(group.help)}</p>${group.id === 'blocked' ? closeDoneHtml(repoName, group.items) : ''}${group.items.map((item: any) => itemHtml(repoName, item)).join('')}`;
     return `<details class="bucket" data-open-key="${escapeHtml(key)}"${open}>
       <summary><span>${escapeHtml(group.label)}</span><b>${group.items.length}</b></summary>
       ${inside}
@@ -373,13 +373,27 @@ const v = Date.now().toString(36);
     return items.map((item) => item.item).filter((id) => selected.has(`${repoName}|${id}`)).slice(0, SETTLE_MAX);
   }
 
-  /** The three settle buttons, for one item (`id`) or for whatever is ticked in the repo. */
+  /** One settle button. With `ids` it settles exactly those; without, whatever is ticked in the repo. */
+  function settleButton(key: string, repoName: string, way: string, ids: string[], label: string, named: boolean): string {
+    const idsAttr = named ? ` data-ids="${escapeHtml(ids.join(','))}"` : '';
+    const confirm = escapeHtml(settleConfirm(way, ids));
+    return `<button type="button" data-key="${escapeHtml(key)}" data-action="settle" data-as="${way}" data-repo="${escapeHtml(repoName)}"${idsAttr} data-confirm="${confirm}">${escapeHtml(label)}</button>`;
+  }
+
+  /** The three settle buttons, for one item (`single`) or for whatever is ticked in the repo. */
   function settleButtons(key: string, repoName: string, ids: string[], single: boolean): string {
-    return Object.keys(SETTLE_WAYS).map((way) => {
-      const idAttr = single ? ` data-id="${escapeHtml(ids[0])}"` : '';
-      const confirm = escapeHtml(settleConfirm(way, ids));
-      return `<button type="button" data-key="${escapeHtml(key)}" data-action="settle" data-as="${way}" data-repo="${escapeHtml(repoName)}"${idAttr} data-confirm="${confirm}">${escapeHtml(SETTLE_WAYS[way].label)}</button>`;
-    }).join('');
+    return Object.keys(SETTLE_WAYS).map((way) => settleButton(key, repoName, way, ids, (SETTLE_WAYS as any)[way].label, single)).join('');
+  }
+
+  /**
+   * Above a repo's blocked items: one button that closes every one a run found already done
+   * (Daniel, 2026-12-26: "they say already done but the only option is to retry").
+   */
+  function closeDoneHtml(repoName: string, items: any[]): string {
+    const ids = items.filter(alreadyDone).map((item) => item.item).slice(0, SETTLE_MAX);
+    if (ids.length < 2) return '';
+    const key = `blocked:${repoName}`;
+    return `<div class="acts">${settleButton(key, repoName, 'done', ids, `Close the ${ids.length} already done`, true)}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>`;
   }
 
   /**
@@ -456,7 +470,11 @@ const v = Date.now().toString(36);
       if (action === 'fire') return fireButton(key, repoName, item.item, ACTION_LABEL.fire, confirm);
       return buttonHtml(key, action, { repo: repoName, id: item.item, confirm, label: ACTION_LABEL[action] });
     }).join('');
-    const acts = buttons ? `<div class="acts">${buttons}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>` : '';
+    // A blocked item can also just be closed: a run that found it already done has nothing to retry.
+    const closing = bucketOf(item) === 'blocked'
+      ? settleButton(key, repoName, 'done', [item.item], alreadyDone(item) ? 'Close, it’s done' : 'Close as done', true) + settleButton(key, repoName, 'dropped', [item.item], 'Drop', true)
+      : '';
+    const acts = buttons || closing ? `<div class="acts">${buttons}${closing}<span class="note" data-note="${escapeHtml(key)}">${escapeHtml(notes.get(key) ?? '')}</span></div>` : '';
     return `<div class="item"><code>${escapeHtml(item.item)}</code> ${escapeHtml(item.title)}
       ${facts.length ? `<div class="sub">${facts.join(' · ')}</div>` : ''}${body}${acts}</div>`;
   }
@@ -522,7 +540,7 @@ const v = Date.now().toString(36);
     let settling: string[] = [];
     if (action === 'settle') {
       const repoItems = (lastView?.repos ?? []).find((r: any) => r.repo === button.dataset.repo)?.items ?? [];
-      settling = button.dataset.id ? [button.dataset.id] : selectedIn(button.dataset.repo!, repoItems);
+      settling = button.dataset.ids ? button.dataset.ids.split(',') : selectedIn(button.dataset.repo!, repoItems);
       request.items = settling;
       request.as = button.dataset.as;
     } else if (action === 'ack' && button.dataset.id) {

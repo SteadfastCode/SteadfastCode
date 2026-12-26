@@ -129,9 +129,14 @@ export const SETTLE_MAX = 60;
  */
 export const SETTLE_WAYS = {
   routine: { label: 'Give to the routine', confirm: 'Give {what} to the routine? It may take {them} on the next fire.' },
-  done: { label: 'I did it', confirm: 'Close {what} as done by you? {They} leave{s} the queue.' },
+  done: { label: 'I did it', confirm: 'Close {what} as done? {They} leave{s} the queue.' },
   dropped: { label: 'Drop', confirm: 'Drop {what}? {They} leave{s} the queue undone, and anything waiting on {them} stops waiting.' },
 };
+
+/** Whether a blocked item's run stopped because it found the work already there. The box's runs open the reason with "already-done". */
+export function alreadyDone(item) {
+  return /^\s*already[- ]done\b/i.test(String(item?.blocked_detail ?? ''));
+}
 
 /** A settle button's confirm line for one item (its id) or several (a count). */
 export function settleConfirm(way, ids) {
@@ -175,7 +180,7 @@ export const BUCKETS = [
   { id: 'proposed', label: 'Proposed', help: 'The routine won’t take these until they’re promoted, by you or by auto-promote.' },
   { id: 'needs-human', label: 'Needs you', help: 'Tagged needs-human. The routine won’t take these.' },
   { id: 'waiting', label: 'Waiting', help: 'Held back by a date or by another item.' },
-  { id: 'blocked', label: 'Blocked', help: 'Tried and stopped. The reason is on each one. Retry hands it back to the routine.' },
+  { id: 'blocked', label: 'Blocked', help: 'Tried and stopped. The reason is on each one. Retry hands it back to the routine; Close takes one that’s already done off the list.' },
 ];
 
 /** An item's bucket, falling back to its state for a box too old to send one. */
