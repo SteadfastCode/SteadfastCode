@@ -52,3 +52,4 @@
 {"event":"note","text":"bridge queue.promote moved SCS-010 from Proposed to Workqueue Items","source":"bridge","command":"queue.promote","item":"SCS-010","atUtc":"2026-12-27T03:47:06.529Z"}
 {"event":"note","text":"bridge queue.prioritize put [priority] on SCS-010","source":"bridge","command":"queue.prioritize","item":"SCS-010","atUtc":"2026-12-27T03:47:21.132Z"}
 {"event":"claim","runId":"2026-12-27T04:26:43.113Z","item":"SCS-010","model":"claude-opus-5","effort":"xhigh","attempt":1,"atUtc":"2026-12-27T04:27:55.121Z"}
+{"event":"complete","runId":"2026-12-27T04:26:43.113Z","item":"SCS-010","mergeSha":"5f140dd918fbf10af3b0c0296ce689509813d96d","durationMin":13,"costUsd":null,"model":"claude-opus-5","effort":"xhigh","atUtc":"2026-12-27T04:40:40.416Z"}
