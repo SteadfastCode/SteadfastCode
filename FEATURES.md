@@ -19,6 +19,21 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-010) MCP server for the Steadfast Code admin tools, starting with leads** [proposed]
+  Daniel asked for this on 2026-12-26 in the steadfast-code-marketing chat: Claude can't reach the
+  leads table behind admin/leads.astro, so add an MCP server for the Steadfast Code tools.
+  Suggested first part, leads only: - list/search leads (filter by status, trade, town, last
+  contact), read one lead, and list leads due a follow-up - add a lead (with a duplicate check on
+  business name, website and phone), update status, log a contact or note with its date, set the
+  next follow-up date - no delete tool and no tool that sends mail or messages in this part
+  Auth: fail closed when the token or auth config is missing, and separate read from write grants
+  per tool. Look at how plumb and kol-emet do their MCP auth and reuse the pattern. Tests: auth
+  gate, tool list, and the duplicate check.
+  Later parts, each its own item: inbox, projects/documents, care, usage. Leave client documents,
+  contracts and complaints out until Daniel says otherwise.
+  Suggested tool names and scope are Claude's; Daniel has not reviewed them. Connecting it to
+  claude.ai as a custom connector is Daniel's step.
+
 ## Blocked Items
 
 ## Completed Items
