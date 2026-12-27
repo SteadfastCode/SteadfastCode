@@ -91,6 +91,18 @@ under `docs/research/` and `docs/hosting.md`.
   every admin page's header lists the `notifications` queue (`server/notify.js`) with an unread
   count; opening it marks them read. Complaint reminders (due today, then late) are queued when the
   bell asks for the list, since Pages has no clock. Routes: `functions/api/admin/notifications/`.
+- **The MCP endpoint, `/api/mcp`** (2026-12-26, `server/mcp.js`, `server/mcp-leads.js`,
+  `functions/api/mcp.js`): the admin tools as a Model Context Protocol server, so a chat session can
+  work the leads board, which it cannot reach through Cloudflare Access. Streamable HTTP and
+  stateless — one POST, one JSON-RPC answer, no session and no event stream, since a Pages Function
+  has nowhere to keep one — and the protocol is written out here rather than taken from the SDK,
+  because the site ships no runtime dependencies. Leads only in this part: three reads
+  (list/search, one lead, due a follow-up) and four writes (add with a duplicate check on name,
+  website and phone; move the status; log a contact or note with the day it happened; set the next
+  follow-up). No delete tool and nothing that sends mail or a message, on purpose. Two bearer
+  tokens, `MCP_READ_TOKEN` and `MCP_WRITE_TOKEN`; with neither set the endpoint serves nothing, and
+  a read token is never shown a write tool. `docs/mcp.md` has the setup; the inbox, projects and
+  documents, care and usage are later items.
 - **`functions/api/contact.js`** is the only public server code: a Cloudflare Pages Function that forwards the
   form to a lead intake if `CONTACT_FORWARD_URL` is set, else emails through Resend, else redirects
   with `?sent=0`. On GitHub Pages it does not run; the contact page's inline script sees the 404/405
