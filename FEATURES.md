@@ -16,7 +16,7 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [ ] **(SCS-010) MCP server for the Steadfast Code admin tools, starting with leads** [priority]
+- [x] **(SCS-010) MCP server for the Steadfast Code admin tools, starting with leads** [priority]
   Daniel asked for this on 2026-12-26 in the steadfast-code-marketing chat: Claude can't reach the
   leads table behind admin/leads.astro, so add an MCP server for the Steadfast Code tools.
   Suggested first part, leads only: - list/search leads (filter by status, trade, town, last
