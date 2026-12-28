@@ -54,3 +54,4 @@
 {"event":"claim","runId":"2026-12-27T04:26:43.113Z","item":"SCS-010","model":"claude-opus-5","effort":"xhigh","attempt":1,"atUtc":"2026-12-27T04:27:55.121Z"}
 {"event":"complete","runId":"2026-12-27T04:26:43.113Z","item":"SCS-010","mergeSha":"5f140dd918fbf10af3b0c0296ce689509813d96d","durationMin":13,"costUsd":null,"model":"claude-opus-5","effort":"xhigh","atUtc":"2026-12-27T04:40:40.416Z"}
 {"event":"note","text":"bridge queue.add filed SCS-011 under Proposed","source":"bridge","command":"queue.add","item":"SCS-011","atUtc":"2026-12-28T01:10:52.368Z"}
+{"event":"note","text":"bridge queue.promote moved SCS-011 from Proposed to Workqueue Items","source":"bridge","command":"queue.promote","item":"SCS-011","atUtc":"2026-12-28T01:11:01.072Z"}
