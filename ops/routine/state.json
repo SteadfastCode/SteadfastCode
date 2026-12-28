@@ -4,7 +4,7 @@
     "SCS-011": {
       "order": 1,
       "title": "OAuth sign-in for the leads MCP server, so claude.ai can add it as a custom connector",
-      "status": "claimed",
+      "status": "done",
       "attempts": 1,
       "cluster": null,
       "branch": "routine/item/SCS-011",

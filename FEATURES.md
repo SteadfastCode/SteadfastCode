@@ -16,7 +16,14 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Workqueue Items
 
-- [x] **(SCS-011) OAuth sign-in for the leads MCP server, so claude.ai can add it as a custom connector** [priority]
+
+## Proposed
+
+## Blocked Items
+
+## Completed Items
+
+- [x] **(SCS-011) OAuth sign-in for the leads MCP server, so claude.ai can add it as a custom connector** [priority] (routine 2026-12-27, 71009bd)
   Daniel asked for this on 2026-12-27 in the mr-dandyman chat. Follow-up to SCS-010: /api/mcp only
   accepts fixed bearer tokens, and claude.ai's custom connector dialog signs in with OAuth, so
   Claude chat and the phone apps can't use it. docs/mcp.md already names this as the later item and
@@ -35,13 +42,6 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
   and a read-only grant never seeing the write tools.
   Update docs/mcp.md with a short go-live list for Daniel: any migration, Cloudflare setting or
   secret he must set (names only), then the steps to add the connector in claude.ai.
-
-## Proposed
-
-## Blocked Items
-
-## Completed Items
-
 - [x] **(SCS-010) MCP server for the Steadfast Code admin tools, starting with leads** [priority] (routine 2026-12-26, 5f140dd)
   Daniel asked for this on 2026-12-26 in the steadfast-code-marketing chat: Claude can't reach the
   leads table behind admin/leads.astro, so add an MCP server for the Steadfast Code tools.
