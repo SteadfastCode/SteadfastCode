@@ -85,7 +85,12 @@ under `docs/research/` and `docs/hosting.md`.
   line has a pencil that edits just that line in place, the editors have format buttons, and
   `?? A question` is our own line: it draws a box to answer in, and the answer is kept under it as
   `>> ` lines (2026-12-23); a list item can be one too, `1. ?? Which colors?`, its answer lines
-  indented under the item's words (2026-12-28). A
+  indented under the item's words (2026-12-28). Four kinds of question, all in the line itself
+  (2026-12-28, Daniel): `??` one-line box, `???` bigger box, a trailing `[A, B, C]` checkboxes
+  (one `>> ` line per choice), a trailing `(Yes, No)` pick one; two options at least, with a space
+  before the bracket, so links and "(optional)" stay words. Daniel shares a document either to fill
+  in (`client_edits = 0`, `migrations/0036_doc_fill_in.sql`: they tick and answer, the server refuses
+  their edits to the words) or so they can edit too, and can switch after. A
   document's text lives only in the database: this repo is public, so never commit one.
   Routes: `functions/api/client/documents/`, `functions/api/admin/projects/[id]/documents/`.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):

@@ -8,7 +8,16 @@
 // the answer is kept in the document on the lines under it, each starting `>> `, so a downloaded
 // .md still reads as question and answer. A list item can be a question too, `1. ?? Which colors?`
 // (2026-12-28): it keeps its number or bullet and its answer lines sit under it, indented to the
-// item's words so the list stays one list. Both sides can type anything into a
+// item's words so the list stays one list.
+//
+// Four kinds of question (2026-12-28, Daniel), all told apart by the line itself so the document
+// stays plain text that reads well downloaded, and the MCP tools see the same thing:
+//   ?? Store name?                    a one-line box
+//   ??? Tell me about the shop        a bigger box for a longer answer
+//   ?? Which days? [Mon, Tue, Wed]    checkboxes, as many as apply; one `>> ` line per choice
+//   ?? Ship to Canada? (Yes, No)      one choice; its `>> ` line is the choice
+// Choices need at least two options and a space before the bracket, so a link's `(https://…)`
+// after `]` and a lone "(optional)" stay words. Both sides can type anything into a
 // document, so every character is escaped before any markup is added, and a link may only be a web
 // or email address. HTML in a document shows as the text it is.
 
@@ -21,10 +30,25 @@ const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const QUOTE = /^\s*>\s?/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TASK = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s+)(.*)$/;
-const QUESTION = /^(\s*)\?\?\s+(.*\S)\s*$/;
+const QUESTION = /^(\s*)(\?\?\??)\s+(.*\S)\s*$/;
 // The same question as a list item: indent, marker and the space after it, then the words.
-const LISTED_QUESTION = /^(\s*)((?:[-*+]|\d{1,9}[.)])\s+)\?\?\s+(.*\S)\s*$/;
-const ITEM_QUESTION = /^\?\?\s+(.*\S)\s*$/;
+const LISTED_QUESTION = /^(\s*)((?:[-*+]|\d{1,9}[.)])\s+)(\?\?\??)\s+(.*\S)\s*$/;
+const ITEM_QUESTION = /^(\?\?\??)\s+(.*\S)\s*$/;
+const MANY_CHOICES = /^(.*\S)\s+\[([^[\]]+)\]$/;
+const ONE_CHOICE = /^(.*\S)\s+\(([^()]+)\)$/;
+
+/**
+ * What a question's words ask for: { kind, label, options }. kind is short, long, many or one;
+ * label is the words without the options. `marks` is the ?? or ??? in front.
+ */
+export function questionKind(marks, text) {
+  const options = (list) => list.split(',').map((option) => option.trim()).filter(Boolean);
+  const many = text.match(MANY_CHOICES);
+  if (many && options(many[2]).length >= 2) return { kind: 'many', label: many[1], options: options(many[2]) };
+  const one = text.match(ONE_CHOICE);
+  if (one && options(one[2]).length >= 2) return { kind: 'one', label: one[1], options: options(one[2]) };
+  return { kind: marks === '???' ? 'long' : 'short', label: text, options: [] };
+}
 const ANSWER = /^\s*>>(?: |$)/;
 const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
@@ -69,13 +93,16 @@ export function tickTask(body, { index, text, done }) {
  */
 function questionOn(line) {
   const plain = line.match(QUESTION);
-  if (plain) return { text: plain[2], answerIndent: plain[1] };
+  if (plain) return { text: plain[3], marks: plain[2], answerIndent: plain[1] };
   const listed = line.match(LISTED_QUESTION);
-  if (listed) return { text: listed[3], answerIndent: ' '.repeat(listed[1].length + listed[2].length) };
+  if (listed) return { text: listed[4], marks: listed[3], answerIndent: ' '.repeat(listed[1].length + listed[2].length) };
   return null;
 }
 
-/** Every question line, in order: { line, end, text, answer }. `end` is its last answer line. */
+/**
+ * Every question line, in order: { line, end, text, answer, kind, label, options }. `end` is its
+ * last answer line; `text` is the whole line after the ??, which is what finds it again.
+ */
 export function questionsIn(body) {
   const lines = linesOf(body);
   const questions = [];
@@ -90,7 +117,7 @@ export function questionsIn(body) {
     const answer = [];
     let end = line;
     while (end + 1 < lines.length && ANSWER.test(lines[end + 1])) answer.push(lines[++end].replace(/^\s*>> ?/, ''));
-    questions.push({ line, end, text: question.text, answer: answer.join('\n') });
+    questions.push({ line, end, text: question.text, answer: answer.join('\n'), ...questionKind(question.marks, question.text) });
     line = end;
   }
   return questions;
@@ -202,7 +229,7 @@ export function renderMarkdown(body, { canTick = false, editable = false } = {})
           const first = at;
           at += 1;
           const answer = answerLines();
-          items.push({ words: [], question: questionBox(asked[1], answer), task: null, inside: [], first, last: at - 1 });
+          items.push({ words: [], question: questionBox(asked[1], asked[2], answer), task: null, inside: [], first, last: at - 1 });
           continue;
         }
         const task = line.match(TASK);
@@ -248,15 +275,31 @@ export function renderMarkdown(body, { canTick = false, editable = false } = {})
 
   /** A question and the box its answer is typed in; the answer lines under it are part of it. */
   function question() {
-    const text = lines[at].match(QUESTION)[2];
+    const [, , marks, text] = lines[at].match(QUESTION);
     at += 1;
-    return questionBox(text, answerLines());
+    return questionBox(marks, text, answerLines());
   }
 
-  function questionBox(text, answer) {
+  /** The box, or the checkboxes or round buttons, a question is answered with. */
+  function questionBox(marks, text, answer) {
     const index = questionCount++;
-    const box = `<textarea id="doc-q${index}" data-question="${index}" rows="2" placeholder="${canTick ? 'Type your answer here' : 'Not answered yet'}"${canTick ? '' : ' disabled'}>${escapeHtml(answer.join('\n'))}</textarea>`;
-    return `<div class="doc-question"><label for="doc-q${index}">${inline(text)}</label>${box}<span class="doc-saved muted" data-question-said="${index}" role="status"></span></div>`;
+    const { kind, label, options } = questionKind(marks, text);
+    const off = canTick ? '' : ' disabled';
+    const said = `<span class="doc-saved muted" data-question-said="${index}" role="status"></span>`;
+    if (kind === 'many' || kind === 'one') {
+      const chosen = new Set(answer.map((one) => one.trim()));
+      const type = kind === 'many' ? 'checkbox' : 'radio';
+      const choices = options.map((option) => `<label><input type="${type}" name="doc-q${index}" value="${escapeHtml(option)}"${chosen.has(option) ? ' checked' : ''}${off}> ${inline(option)}</label>`).join('');
+      // A group rather than a fieldset: a legend sits apart from a numbered item's number.
+      return `<div class="doc-question doc-choices" role="group" aria-labelledby="doc-q${index}" data-question="${index}" data-kind="${kind}"><p class="doc-ask" id="doc-q${index}">${inline(label)}</p>${choices}${said}</div>`;
+    }
+    const placeholder = canTick ? 'Type your answer here' : 'Not answered yet';
+    const words = answer.join('\n');
+    // A short answer someone wrote over several lines keeps its lines rather than losing them.
+    const box = kind === 'short' && !words.includes('\n')
+      ? `<input type="text" id="doc-q${index}" data-question="${index}" placeholder="${placeholder}" value="${escapeHtml(words)}"${off}>`
+      : `<textarea id="doc-q${index}" data-question="${index}" rows="${kind === 'long' ? 5 : 2}" placeholder="${placeholder}"${off}>${escapeHtml(words)}</textarea>`;
+    return `<div class="doc-question"><label for="doc-q${index}">${inline(label)}</label>${box}${said}</div>`;
   }
 
   while (at < lines.length) {

@@ -4,7 +4,9 @@
 //
 // A document starts as a draft only Daniel sees, until he shares it. After that either side may
 // edit the words or tick a line. Only Daniel adds, renames, shares or removes one, or puts an
-// earlier version back.
+// earlier version back. Since 2026-12-28 he can share one as fill-in only (migration 0036,
+// client_edits = 0): the client's people tick its boxes and answer its questions, and its words
+// are his alone.
 //
 // Every change names the version it was made to. A tick finds its line again if the document has
 // moved on; an edit to words somebody else has changed since is refused, and the page asks which to
@@ -30,6 +32,8 @@ const QUIET_MS = 60 * 60_000;
 /** Said when the tables aren't there yet (the migration hasn't been run). */
 export const NOT_READY = 'Documents aren’t ready yet: migration 0034_project_docs.sql hasn’t been run on the database.';
 const CHANGED = 'Someone else changed this document while you had it open.';
+export const FILL_IN_ONLY = 'This page is for ticking off and answering. Ask Daniel if its words need to change.';
+const MODE_NOT_READY = 'Fill-in-only sharing isn’t ready yet: migration 0036_doc_fill_in.sql hasn’t been run on the database.';
 
 const refuse = (error, status = 400) => ({ error, status });
 
@@ -59,6 +63,8 @@ const shape = (row) => ({
   tasks: row.tasks,
   tasksDone: row.tasks_done,
   shared: !!row.shared_at,
+  // Missing before migration 0036, which is the old way: they could edit.
+  clientEdits: row.client_edits !== 0,
   updatedAt: row.updated_at,
   updatedBy: row.updated_by,
 });
@@ -67,8 +73,17 @@ const shape = (row) => ({
 export async function listDocuments(env, projectId, side) {
   const drafts = side === 'daniel' ? '' : ' AND shared_at IS NOT NULL';
   try {
-    const { results } = await env.INTAKE.prepare(`SELECT id, title, version, tasks, tasks_done, shared_at, updated_at, updated_by FROM project_docs WHERE project_id = ? AND deleted_at IS NULL${drafts} ORDER BY created_at LIMIT ${MAX_DOCUMENTS}`).bind(projectId).all();
-    return results.map(shape);
+    const list = (columns) => env.INTAKE.prepare(`SELECT ${columns} FROM project_docs WHERE project_id = ? AND deleted_at IS NULL${drafts} ORDER BY created_at LIMIT ${MAX_DOCUMENTS}`).bind(projectId).all();
+    const columns = 'id, title, version, tasks, tasks_done, shared_at, updated_at, updated_by';
+    let found;
+    try {
+      found = await list(`${columns}, client_edits`);
+    } catch (error) {
+      // Before migration 0036 there's no client_edits, and every document is the old, editable kind.
+      if (!/no such column/i.test(error.message)) throw error;
+      found = await list(columns);
+    }
+    return found.results.map(shape);
   } catch (error) {
     if (/no such table/i.test(error.message)) return [];
     throw error;
@@ -199,15 +214,28 @@ export async function changeDocument(env, project, documentId, input, { side, wh
     const answered = await saveAnswer(env, project.id, row, input.answer, side, who);
     if (answered.error) return answered;
     changed = answered.changed;
-  } else if (daniel && typeof input?.shared === 'boolean') {
-    await env.INTAKE.prepare('UPDATE project_docs SET shared_at = ? WHERE id = ?').bind(input.shared ? row.shared_at ?? new Date().toISOString() : null, row.id).run();
-    if (input.shared && !row.shared_at) await logEvent(env, project.id, 'daniel', `Daniel shared “${row.title}”`).catch(() => {});
+  } else if (daniel && (typeof input?.shared === 'boolean' || typeof input?.clientEdits === 'boolean')) {
+    // Sharing and the mode it's shared in can come together, so the client never sees it open
+    // for a moment before it turns fill-in only.
+    if (typeof input.clientEdits === 'boolean') {
+      try {
+        await env.INTAKE.prepare('UPDATE project_docs SET client_edits = ? WHERE id = ?').bind(input.clientEdits ? 1 : 0, row.id).run();
+      } catch (error) {
+        if (/no such column/i.test(error.message)) return refuse(MODE_NOT_READY, 503);
+        throw error;
+      }
+    }
+    if (typeof input.shared === 'boolean') {
+      await env.INTAKE.prepare('UPDATE project_docs SET shared_at = ? WHERE id = ?').bind(input.shared ? row.shared_at ?? new Date().toISOString() : null, row.id).run();
+      if (input.shared && !row.shared_at) await logEvent(env, project.id, 'daniel', `Daniel shared “${row.title}”`).catch(() => {});
+    }
     changed = false;
   } else if (daniel && input?.restore !== undefined) {
     const old = await env.INTAKE.prepare('SELECT title, body FROM project_doc_versions WHERE doc_id = ? AND version = ?').bind(row.id, Number(input.restore)).first();
     if (!old) return refuse('That version isn’t kept.', 404);
     if (!(await saveWords(env, row, old, who))) return refuse(CHANGED, 409);
   } else if (input?.body !== undefined) {
+    if (!daniel && row.client_edits === 0) return refuse(FILL_IN_ONLY, 403);
     const { body, error: badBody } = cleanBody(input.body);
     if (badBody) return refuse(badBody);
     const { title, error: badTitle } = daniel && input.title !== undefined ? cleanTitle(input.title) : row;

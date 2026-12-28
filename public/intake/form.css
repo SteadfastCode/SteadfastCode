@@ -643,6 +643,14 @@
   .doc-question { margin: 0 0 14px; max-width: 46rem; }
   .doc-question > label { display: block; font-weight: 600; margin: 0 0 6px; }
   .doc-question textarea { width: 100%; min-height: 2.8em; field-sizing: content; resize: vertical; }
+  .doc-question input[type="text"] { width: 100%; }
+  /* ??? asks for a longer answer, so its box starts bigger; it still grows with what's typed. */
+  .doc-question textarea[rows="5"] { min-height: 7em; }
+  /* Checkboxes and round buttons for a question with choices: a plain group, one choice a line. */
+  .doc-choices > .doc-ask { font-weight: 600; margin: 0 0 2px; }
+  .doc-choices > label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 5px 0; font-weight: 400; cursor: pointer; }
+  .doc-choices > label:has(:disabled) { cursor: default; }
+  .doc-choices input { flex: none; margin: 0; width: 18px; height: 18px; accent-color: var(--accent); }
   .doc-saved { display: block; min-height: 1.2em; font-size: .82rem; }
   /* The format buttons over an editing box. */
   .doc-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 8px; }

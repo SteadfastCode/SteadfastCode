@@ -18,6 +18,7 @@ function d1() {
   db.exec('CREATE TABLE project_events (id INTEGER PRIMARY KEY, project_id TEXT, at TEXT, who TEXT, what TEXT)');
   db.exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY, at TEXT, kind TEXT, title TEXT, body TEXT, url TEXT)');
   db.exec(fs.readFileSync(new URL('../migrations/0034_project_docs.sql', import.meta.url), 'utf8'));
+  db.exec(fs.readFileSync(new URL('../migrations/0036_doc_fill_in.sql', import.meta.url), 'utf8'));
   db.prepare('INSERT INTO projects VALUES (?, ?, ?, ?)').run('p1', JSON.stringify({ businessName: 'Pat Plumbing' }), 'building', '2026-12-20');
   db.prepare('INSERT INTO projects VALUES (?, ?, ?, ?)').run('p2', JSON.stringify({ businessName: 'Deliverance Church' }), 'intake', '2026-12-21');
   const statement = (sql, args = []) => ({
@@ -111,6 +112,17 @@ test('a document on another project, or an unknown project, is not found', async
   const { added } = await call(env, 'steadfast_add_document', { projectId: 'p1', title: 'Plan', body: 'One' });
   assert.match((await call(env, 'steadfast_get_document', { projectId: 'p2', documentId: added.id })).problem, /isn't on this project/);
   assert.match((await call(env, 'steadfast_add_document', { projectId: 'nope', title: 'X' })).problem, /No project/);
+});
+
+test('a choice question shows its options and takes only them as an answer', async () => {
+  const { env } = d1();
+  const { added } = await call(env, 'steadfast_add_document', { projectId: 'p1', title: 'Plan', body: '?? Which days? [Mon, Tue]\n?? Ship abroad? (Yes, No)\n??? Anything else?' });
+  assert.deepEqual(added.questions.map((q) => [q.kind, q.options]), [['many', ['Mon', 'Tue']], ['one', ['Yes', 'No']], ['long', undefined]]);
+  assert.equal(added.clientEdits, true);
+  const both = await call(env, 'steadfast_answer_document_question', { projectId: 'p1', documentId: added.id, index: 0, text: 'Which days? [Mon, Tue]', answer: 'Mon\nTue' });
+  assert.equal(both.document.questions[0].answer, 'Mon\nTue');
+  assert.match((await call(env, 'steadfast_answer_document_question', { projectId: 'p1', documentId: added.id, index: 0, text: 'Which days? [Mon, Tue]', answer: 'Sun' })).problem, /Not: Sun/);
+  assert.match((await call(env, 'steadfast_answer_document_question', { projectId: 'p1', documentId: added.id, index: 1, text: 'Ship abroad? (Yes, No)', answer: 'Yes\nNo' })).problem, /one choice/);
 });
 
 test('edits must each match exactly once', () => {

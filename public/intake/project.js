@@ -3095,14 +3095,29 @@ export async function mountProject(o) {
   }
   const mayLeaveDocument = () => !documentUnsaved() || confirm('Close without saving your changes?');
 
+  /**
+   * Daniel shares a document one of two ways (2026-12-28): fill in only, where they tick boxes and
+   * answer questions, or open, where they can change the words too. Once shared he can switch.
+   */
+  function documentShareButtons(item) {
+    if (!item.shared) {
+      return '<button type="button" data-doc-share="fill">Share to fill in</button> <button type="button" data-doc-share="edit">Share, they can edit</button>';
+    }
+    const other = item.clientEdits
+      ? '<button type="button" data-doc-mode="fill">Make it fill in only</button>'
+      : '<button type="button" data-doc-mode="edit">Let them edit the words</button>';
+    return `${other} <button type="button" data-doc-share="stop">Stop sharing</button>`;
+  }
+
   function documentRow(item) {
     const progressLine = [documentProgress(item), `last changed by ${documentChanged(item)}`].filter(Boolean).join(' · ');
     const removing = docsRemoving === item.id;
     const forDaniel = !admin ? '' : removing
       ? '<button type="button" data-doc-remove-yes>Yes, remove it</button> <button type="button" data-doc-remove-no>Keep it</button>'
-      : `<button type="button" data-doc-share>${item.shared ? 'Stop sharing' : 'Share with them'}</button> <button type="button" data-doc-remove>Remove</button>`;
+      : `${documentShareButtons(item)} <button type="button" data-doc-remove>Remove</button>`;
+    const badge = item.shared ? (item.clientEdits ? 'Shared, they can edit' : 'Shared, fill in only') : 'Draft, only you';
     return `<li class="asset" data-doc="${esc(item.id)}">
-      <p class="asset-title"><strong>${esc(item.title)}</strong>${admin ? ` <span class="badge${item.shared ? ' ready' : ''}">${item.shared ? 'Shared' : 'Draft, only you'}</span>` : ''}</p>
+      <p class="asset-title"><strong>${esc(item.title)}</strong>${admin ? ` <span class="badge${item.shared ? ' ready' : ''}">${badge}</span>` : ''}</p>
       <p class="muted">${progressLine}</p>
       <p class="asset-actions"><button type="button" class="primary" data-doc-open aria-label="Open ${esc(item.title)}">Open</button> ${forDaniel}</p>
     </li>`;
@@ -3121,7 +3136,7 @@ export async function mountProject(o) {
     const list = rows ? `<ul class="assets">${rows}</ul>` : '';
     if (admin) {
       el.innerHTML = `<h2>Shared documents</h2>
-        <p class="muted">Checklists and notes you and the client both work from. A new one is a draft until you share it; then they can read it, edit it and tick it off on their Documents tab.</p>
+        <p class="muted">Checklists and notes you and the client both work from. A new one is a draft until you share it. Share it to fill in and they can tick it off and answer its questions on their Documents tab; share it so they can edit and they can change the words too.</p>
         ${list}
         <div class="asset-add">
           <label for="newdoctitle">Start a document</label>
@@ -3133,7 +3148,7 @@ export async function mountProject(o) {
       el.querySelector('#newdoctitle').value = typedTitle;
     } else {
       el.innerHTML = `<h2>Shared documents</h2>
-        <p class="muted">Pages you and Daniel both work from. Anyone on your team can tick things off or change the words, and he sees it right away.</p>
+        <p class="muted">Pages you and Daniel both work from. Anyone on your team can tick things off and answer the questions, and he sees it right away.</p>
         ${list}`;
     }
     wireDocumentsCard(el);
@@ -3186,8 +3201,14 @@ export async function mountProject(o) {
     wireDocumentsDrop(el, startFromFile, said);
     el.querySelectorAll('[data-doc-share]').forEach((button) => {
       button.onclick = () => {
-        const item = P.documents.find((one) => one.id === idOf(button));
-        change(documentPath(item.id), { method: 'PATCH', body: JSON.stringify({ shared: !item.shared }) });
+        const how = button.dataset.docShare;
+        const asked = how === 'stop' ? { shared: false } : { shared: true, clientEdits: how === 'edit' };
+        change(documentPath(idOf(button)), { method: 'PATCH', body: JSON.stringify(asked) });
+      };
+    });
+    el.querySelectorAll('[data-doc-mode]').forEach((button) => {
+      button.onclick = () => {
+        change(documentPath(idOf(button)), { method: 'PATCH', body: JSON.stringify({ clientEdits: button.dataset.docMode === 'edit' }) });
       };
     });
     el.querySelectorAll('[data-doc-remove]').forEach((button) => { button.onclick = () => { docsRemoving = idOf(button); paintDocuments(); root.querySelector('[data-doc-remove-no]')?.focus(); }; });
@@ -3303,17 +3324,19 @@ export async function mountProject(o) {
   }
 
   function documentReadHtml({ document: doc, versions }) {
+    // Words can be changed by Daniel, and by the client's people on a page he shared so they can edit.
+    const mayEdit = !viewingAsClient && (admin || doc.clientEdits !== false);
     const progressLine = [documentProgress(doc), `Last changed by ${documentChanged(doc)}`].filter(Boolean).join(' · ');
-    const empty = `<p class="muted">Nothing here yet.${viewingAsClient ? '' : ' Press Edit to start writing.'}</p>`;
+    const empty = `<p class="muted">Nothing here yet.${mayEdit ? ' Press Edit to start writing.' : ''}</p>`;
     const earlier = versions?.length ? `<details class="doc-versions"><summary>Earlier versions</summary>
       <p class="muted">The words as they were before each edit. Putting one back keeps today’s here too.</p>
       <ul class="assets">${versions.map((old) => `<li class="asset asset-compact"><span>${esc(old.by || 'Someone')}, ${esc(new Date(old.at).toLocaleString())}</span><button type="button" data-doc-restore="${old.version}">Put it back</button></li>`).join('')}</ul></details>` : '';
     return `<div class="doc-head"><h2 id="doc-h">${esc(doc.title)}</h2>
-        <div class="doc-buttons">${viewingAsClient ? '' : '<button type="button" id="docedit">Edit</button>'} <button type="button" id="docdownload">Download</button> <button type="button" data-doc-close aria-label="Close">×</button></div></div>
+        <div class="doc-buttons">${mayEdit ? '<button type="button" id="docedit">Edit</button>' : ''} <button type="button" id="docdownload">Download</button> <button type="button" data-doc-close aria-label="Close">×</button></div></div>
       <p class="muted">${progressLine}</p>
       <p class="error" id="docnote" role="status">${esc(docSaid)}</p>
-      ${viewingAsClient || !doc.body.trim() ? '' : '<p class="muted doc-hint"><span class="on-hover">Point at a line and press the pencil at its right to change just that line.</span><span class="on-touch">Tap the pencil beside a line to change just that line.</span></p>'}
-      <div class="doc-body">${doc.body.trim() ? renderMarkdown(doc.body, { canTick: !viewingAsClient, editable: !viewingAsClient }) : empty}</div>
+      ${!mayEdit || !doc.body.trim() ? '' : '<p class="muted doc-hint"><span class="on-hover">Point at a line and press the pencil at its right to change just that line.</span><span class="on-touch">Tap the pencil beside a line to change just that line.</span></p>'}
+      <div class="doc-body">${doc.body.trim() ? renderMarkdown(doc.body, { canTick: !viewingAsClient, editable: mayEdit }) : empty}</div>
       ${earlier}`;
   }
 
@@ -3409,24 +3432,38 @@ export async function mountProject(o) {
     });
   }
 
-  /** Answer boxes save a moment after typing stops, and again when the box is left. */
+  /**
+   * Answer boxes save a moment after typing stops, and again when the box is left. Checkboxes and
+   * round buttons save as soon as one is pressed; their answer is the chosen options, one a line.
+   */
   function wireAnswers(doc) {
     const questions = questionsIn(doc.body);
     docDialog.querySelectorAll('[data-question]').forEach((box) => {
       const index = Number(box.dataset.question);
       const said = docDialog.querySelector(`[data-question-said="${index}"]`);
+      const choices = box.classList.contains('doc-choices');
+      const typed = () => {
+        if (!choices) return box.value;
+        const chosen = [...box.querySelectorAll('input:checked')].map((input) => input.value);
+        return chosen.join('\n');
+      };
       const save = () => {
         clearTimeout(docAnswerTimers.get(index));
         docAnswerTimers.delete(index);
         const question = questions[index];
-        if (!question || box.value.replace(/\s+$/, '') === question.answer) return;
-        question.answer = box.value.replace(/\s+$/, '');
+        const answer = typed();
+        if (!question || answer.replace(/\s+$/, '') === question.answer) return;
+        question.answer = answer.replace(/\s+$/, '');
         if (said) said.textContent = 'Saving…';
-        sendTick(doc.id, { answer: { index, text: question.text, answer: box.value } }, () => {
+        sendTick(doc.id, { answer: { index, text: question.text, answer } }, () => {
           const now = docDialog?.querySelector(`[data-question-said="${index}"]`);
           if (now) now.textContent = 'Saved';
         });
       };
+      if (choices) {
+        box.onchange = save;
+        return;
+      }
       box.oninput = () => {
         if (said) said.textContent = '';
         clearTimeout(docAnswerTimers.get(index));
@@ -3584,7 +3621,10 @@ export async function mountProject(o) {
       ['- A bullet', 'a bullet point'],
       ['- [ ] Something to do', 'a checkbox to tick off'],
       ['1. First step', 'a numbered step'],
-      ['?? A question', 'a box to type the answer in'],
+      ['?? A question', 'a one-line box to type the answer in'],
+      ['??? A question', 'a bigger box for a longer answer'],
+      ['?? Which ones? [Red, Blue, Green]', 'checkboxes, tick all that apply'],
+      ['?? Pick one (Yes, No)', 'pick one of the choices'],
       ['**bold**', 'bold words'],
       ['*slanted*', 'slanted words'],
       ['[words](https://…)', 'a link'],
