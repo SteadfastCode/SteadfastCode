@@ -19,6 +19,26 @@ There is no backlog-audit item here on purpose (2026-11-03): the routine does on
 
 ## Proposed
 
+- [ ] **(SCS-011) OAuth sign-in for the leads MCP server, so claude.ai can add it as a custom connector** [proposed]
+  Daniel asked for this on 2026-12-27 in the mr-dandyman chat. Follow-up to SCS-010: /api/mcp only
+  accepts fixed bearer tokens, and claude.ai's custom connector dialog signs in with OAuth, so
+  Claude chat and the phone apps can't use it. docs/mcp.md already names this as the later item and
+  points at Plumb's /authorize and /oauth/token as the pattern to copy.
+  What's wanted: Daniel adds https://steadfastcode.tech/api/mcp in claude.ai, signs in, approves
+  once, and Claude can use the leads tools.
+  Suggested scope (Claude's, Daniel has not reviewed the details): - OAuth authorization code flow
+  with PKCE, the discovery metadata claude.ai looks for, and whatever client registration it needs -
+  only Daniel can approve: reuse the admin app's existing sign-in for the approval page rather than
+  a new password, and keep /api/mcp and the token endpoint reachable by Claude's servers - the
+  approval page lets him pick read only, or read and write, using SCS-010's existing grants - access
+  tokens expire and refresh; store tokens hashed; he can revoke a connection - fail closed when any
+  needed config is missing; the existing bearer tokens keep working for Claude Code - no new lead
+  tools, no delete, nothing that sends mail
+  Tests: a wrong or reused code, a wrong redirect address, an expired token, a revoked connection,
+  and a read-only grant never seeing the write tools.
+  Update docs/mcp.md with a short go-live list for Daniel: any migration, Cloudflare setting or
+  secret he must set (names only), then the steps to add the connector in claude.ai.
+
 ## Blocked Items
 
 ## Completed Items

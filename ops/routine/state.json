@@ -1,8 +1,26 @@
 {
   "version": 1,
   "items": {
-    "SCS-010": {
+    "SCS-011": {
       "order": 1,
+      "title": "OAuth sign-in for the leads MCP server, so claude.ai can add it as a custom connector",
+      "status": "pending",
+      "attempts": 0,
+      "cluster": null,
+      "branch": null,
+      "dependsOn": [],
+      "needsHuman": false,
+      "proposed": true,
+      "priority": false,
+      "distribute": null,
+      "coldReview": false,
+      "notBefore": null,
+      "claimedAtUtc": null,
+      "runId": null,
+      "lastFail": null
+    },
+    "SCS-010": {
+      "order": null,
       "title": "MCP server for the Steadfast Code admin tools, starting with leads",
       "status": "done",
       "attempts": 1,
