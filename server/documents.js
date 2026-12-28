@@ -65,6 +65,9 @@ const shape = (row) => ({
   shared: !!row.shared_at,
   // Missing before migration 0036, which is the old way: they could edit.
   clientEdits: row.client_edits !== 0,
+  // Questions nobody has answered yet, for the orange badge (2026-12-28). Counted from the words,
+  // since an answer is just lines in the body.
+  questionsOpen: questionsIn(row.body ?? '').filter((question) => !question.answer.trim()).length,
   updatedAt: row.updated_at,
   updatedBy: row.updated_by,
 });
@@ -74,7 +77,8 @@ export async function listDocuments(env, projectId, side) {
   const drafts = side === 'daniel' ? '' : ' AND shared_at IS NOT NULL';
   try {
     const list = (columns) => env.INTAKE.prepare(`SELECT ${columns} FROM project_docs WHERE project_id = ? AND deleted_at IS NULL${drafts} ORDER BY created_at LIMIT ${MAX_DOCUMENTS}`).bind(projectId).all();
-    const columns = 'id, title, version, tasks, tasks_done, shared_at, updated_at, updated_by';
+    // The body comes too, only so its open questions can be counted; the list doesn't send it.
+    const columns = 'id, title, body, version, tasks, tasks_done, shared_at, updated_at, updated_by';
     let found;
     try {
       found = await list(`${columns}, client_edits`);

@@ -858,6 +858,7 @@ export async function mountProject(o) {
       ${a.labUrl ? `<p><a class="btn" href="${esc(labHref())}" target="_blank" rel="noopener">Open the lab</a>${admin ? inAppButton(a.labUrl) : ''} <span class="muted">${admin ? 'Pieces being tried out; the client sees this button too.' : 'Pieces of your new site being tried out before they go on the full site. Every page there has a Feedback button.'}</span></p>` : ''}
       ${c.missing.length ? `<p class="muted">Needed to start a first version: ${c.missing.map((m) => esc(label(C.sections.flatMap((x) => x.fields).find((f) => f.id === m.id) ?? m))).join(', ')}.</p>` : ''}
       ${agreementLine()}
+      ${documentsShortcut()}
       ${admin ? `<p><button type="button" id="opencontract" aria-controls="cpane" aria-expanded="${cpaneOpen()}">${cpaneOpen() ? 'Hide the contract' : 'Show the contract'}</button></p>` : ''}
       ${admin ? `<p class="muted">Messages${P.unreadMessages ? `: <b>${P.unreadMessages} unread</b>` : ''} · <a href="/admin/inbox#p/${esc(P.id)}">Open in Inbox</a></p>` : ''}
       ${admin && P.previewUrl ? `<p class="muted">${P.care?.exists ? `Care plan: ${esc(P.care.planName)}, ${money(P.care.price)} a month · ${esc({ draft: 'draft', offered: 'offered, not signed', signed: 'signed, no card yet', active: 'active', past_due: 'payment past due', canceled: 'canceled' }[P.care.status] || P.care.status)}. ` : 'No care plan yet. '}<a href="/admin/care#p/${esc(P.id)}">Care plans</a></p>` : ''}
@@ -870,6 +871,8 @@ export async function mountProject(o) {
       fr.disabled = true;
       try { await flush(); await api(routes.build, { method: 'POST', body: JSON.stringify({ full: true }) }); await refresh(); } catch (e) { alert(e.message); fr.disabled = false; }
     };
+    const toDocuments = root.querySelector('#status [data-open-documents]');
+    if (toDocuments) toDocuments.onclick = () => setTab('docs');
     const oc = root.querySelector('#opencontract');
     if (oc) oc.onclick = () => { setCpane(!cpaneOpen()); };
     const so = root.querySelector('#signingopen');
@@ -1014,6 +1017,27 @@ export async function mountProject(o) {
     else lines.push('Changes you make here go into your preview on their own, a few minutes after you stop.');
     if (P.askedDaniel) lines.push('Some of what you asked for is a bigger change, so Daniel will look at it himself.');
     return lines.map((l) => `<p class="muted">${esc(l)}</p>`).join('');
+  }
+
+  /**
+   * On the client's first view, right under Getting started (2026-12-28, Daniel): each shared
+   * document with how far along its checklist is and an orange badge for questions still to
+   * answer, and a button to the Documents tab, so nobody has to go looking for what's waiting.
+   */
+  /** The orange badge for questions nobody has answered yet; nothing when they're all answered. */
+  function documentQuestionsBadge(item) {
+    return item.questionsOpen ? `<span class="badge review">${item.questionsOpen} to answer</span>` : '';
+  }
+
+  function documentsShortcut() {
+    const items = P.documents || [];
+    if (admin || !items.length || !clientTabs().some(([id]) => id === 'docs')) return '';
+    const rows = items.map((item) => {
+      const progress = item.tasks ? `${item.tasksDone} of ${item.tasks} done` : '';
+      const parts = [progress, documentQuestionsBadge(item)].filter(Boolean).join(' ');
+      return `<li><b>${esc(item.title)}</b>${parts ? ` <span class="muted">${parts}</span>` : ''}</li>`;
+    }).join('');
+    return `<div class="doc-shortcut"><p><button type="button" data-open-documents>Open your documents</button></p><ul>${rows}</ul></div>`;
   }
 
   function agreementLine() {
@@ -3117,7 +3141,7 @@ export async function mountProject(o) {
       : `${documentShareButtons(item)} <button type="button" data-doc-remove>Remove</button>`;
     const badge = item.shared ? (item.clientEdits ? 'Shared, they can edit' : 'Shared, fill in only') : 'Draft, only you';
     return `<li class="asset" data-doc="${esc(item.id)}">
-      <p class="asset-title"><strong>${esc(item.title)}</strong>${admin ? ` <span class="badge${item.shared ? ' ready' : ''}">${badge}</span>` : ''}</p>
+      <p class="asset-title"><strong>${esc(item.title)}</strong>${admin ? ` <span class="badge${item.shared ? ' ready' : ''}">${badge}</span>` : ''} ${documentQuestionsBadge(item)}</p>
       <p class="muted">${progressLine}</p>
       <p class="asset-actions"><button type="button" class="primary" data-doc-open aria-label="Open ${esc(item.title)}">Open</button> ${forDaniel}</p>
     </li>`;
