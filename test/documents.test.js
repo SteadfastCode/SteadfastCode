@@ -15,12 +15,13 @@ import { onRequestGet as clientRead, onRequestPatch as clientChange } from '../f
 const CHECKLIST = '## Store\n\n- [ ] Pick a plan\n- [x] Open the account\n- [ ] Add products';
 
 /** D1 over node:sqlite, with the real migration and the two tables a change also writes to. */
-function d1({ migrated = true } = {}) {
+function d1({ migrated = true, withoutFillIn = false } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE projects (id TEXT PRIMARY KEY, answers TEXT)');
   db.exec('CREATE TABLE project_events (id INTEGER PRIMARY KEY, project_id TEXT, at TEXT, who TEXT, what TEXT)');
   db.exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY, at TEXT, kind TEXT, title TEXT, body TEXT, url TEXT)');
   if (migrated) db.exec(fs.readFileSync(new URL('../migrations/0034_project_docs.sql', import.meta.url), 'utf8'));
+  if (migrated && !withoutFillIn) db.exec(fs.readFileSync(new URL('../migrations/0036_doc_fill_in.sql', import.meta.url), 'utf8'));
   const answers = JSON.stringify({ businessName: 'Pat Plumbing', contactName: 'Pat Smith' });
   for (const id of ['p1', 'p2']) db.prepare('INSERT INTO projects (id, answers) VALUES (?, ?)').run(id, answers);
   const statement = (sql, args = []) => ({
@@ -67,12 +68,14 @@ test('nothing typed into a document can become markup or a script link', () => {
     '[x](javascript:alert(1))', '[x](data:text/html,hi)', '[x](https://example.com/"onmouseover="alert(1))', '[<b>x</b>](https://example.com)',
     '```\n</pre><script>alert(1)</script>\n```', '# <script>', '\u00000\u0000 `code`', 'https://example.com/"onclick="x',
     '?? <script>alert(1)</script>', '?? Name?\n>> </textarea><script>alert(1)</script>', '?? "onfocus="alert(1)',
+    '?? Pick [a" onclick="x, <b>b</b>]', '?? One ("><script>x</script>, b)', '?? Short\n>> " autofocus onfocus="x',
   ]) {
     const html = renderMarkdown(attack, { canTick: true, editable: true });
     const tags = [...html.matchAll(/<\/?([a-z0-9]+)([^>]*)>/gi)];
     for (const [tag, name, attributes] of tags) {
       assert.match(name, /^(p|h3|ul|li|label|input|textarea|button|svg|path|span|div|table|thead|tbody|tr|th|td|pre|code|a)$/, `${attack} made ${tag}`);
-      assert.doesNotMatch(attributes, /\son\w+=/i, `${attack} made ${tag}`);
+      // Inside a quoted value an escaped `" onclick="` is only text, so values are set aside first.
+      assert.doesNotMatch(attributes.replace(/="[^"]*"/g, '=""'), /\son\w+=/i, `${attack} made ${tag}`);
       if (name === 'a' && attributes) assert.match(attributes, /^ href="https:\/\/[^"]*" target="_blank" rel="noopener noreferrer"$/, attack);
     }
   }
@@ -124,6 +127,37 @@ test('a numbered or bulleted list item can be a question and keep its number', (
 
   const editable = renderMarkdown(body, { editable: true });
   assert.match(editable, /<li class="doc-line" data-lines="2-4"><div class="doc-question">/, 'its pencil covers the answer lines too');
+});
+
+test('four kinds of question: short, long, tick all that apply and pick one', () => {
+  const body = '?? Store name?\n>> Pat’s\n??? Tell me about the shop\n?? Which days? [Mon, Tue, Wed]\n>> Mon\n>> Wed\n?? Ship abroad? (Yes, No)\n>> No';
+  const questions = questionsIn(body);
+  assert.deepEqual(questions.map((one) => [one.kind, one.label, one.options]), [
+    ['short', 'Store name?', []], ['long', 'Tell me about the shop', []], ['many', 'Which days?', ['Mon', 'Tue', 'Wed']], ['one', 'Ship abroad?', ['Yes', 'No']],
+  ]);
+  assert.equal(questions[2].answer, 'Mon\nWed');
+
+  const html = renderMarkdown(body, { canTick: true });
+  assert.match(html, /<input type="text" id="doc-q0" data-question="0"[^>]*value="Pat’s">/, 'a short question is a one-line box');
+  assert.match(html, /<textarea id="doc-q1" data-question="1" rows="5"/, 'a long one is a bigger box');
+  assert.match(html, /<div class="doc-question doc-choices" role="group" aria-labelledby="doc-q2" data-question="2" data-kind="many"><p class="doc-ask" id="doc-q2">Which days\?<\/p><label><input type="checkbox" name="doc-q2" value="Mon" checked> Mon<\/label><label><input type="checkbox" name="doc-q2" value="Tue"> Tue<\/label><label><input type="checkbox" name="doc-q2" value="Wed" checked> Wed/);
+  assert.match(html, /<input type="radio" name="doc-q3" value="Yes"> Yes<\/label><label><input type="radio" name="doc-q3" value="No" checked> No/);
+  assert.match(renderMarkdown('?? Days? [A, B]'), /type="checkbox"[^>]* disabled>/, 'read-only where nothing can be answered');
+
+  // A choice's answer is one line per choice.
+  assert.equal(answerQuestion(body, { index: 2, text: 'Which days? [Mon, Tue, Wed]', answer: 'Tue' }), body.replace('>> Mon\n>> Wed', '>> Tue'));
+  // A short answer written over several lines keeps them in a bigger box.
+  assert.match(renderMarkdown('?? Name?\n>> one\n>> two'), /<textarea id="doc-q0"/);
+});
+
+test('words in brackets only become choices when they look like a list of them', () => {
+  const kinds = (line) => questionsIn(line).map((one) => one.kind)[0];
+  assert.equal(kinds('?? See [the site](https://example.com)'), 'short', 'a link is not choices');
+  assert.equal(kinds('?? Your email (optional)'), 'short', 'one word in brackets is not choices');
+  assert.equal(kinds('?? Sizes[S, M]'), 'short', 'the bracket needs a space before it');
+  assert.equal(kinds('??? Anything else (a lot, or a little)'), 'one', 'two options are choices, even on ???');
+  assert.equal(kinds('1. ?? Which? [A, B]'), 'many', 'in a list too');
+  assert.match(renderMarkdown('1. ?? Which? [A, B]\n2. Next'), /<ol><li><div class="doc-question doc-choices"/);
 });
 
 test('an editable page marks each block and list item with the lines it came from', () => {
@@ -192,6 +226,41 @@ test('a client ticks and edits; sharing, naming, restoring and removing stay Dan
   const told = store.db.prepare('SELECT * FROM notifications').all();
   assert.equal(told.length, 1, 'one notification for a run of changes');
   assert.equal(told[0].title, 'Pat Plumbing: “Setup” changed');
+});
+
+test('a document shared to fill in can be ticked and answered by the client but not rewritten', async () => {
+  const store = d1();
+  const call = sides(store);
+  const body = `${CHECKLIST}\n\n?? Store name?`;
+  const { id } = await call.start({ title: 'Setup', body });
+  const shared = await call.admin(id, { shared: true, clientEdits: false });
+  assert.deepEqual([shared.document.shared, shared.document.clientEdits, shared.documents[0].clientEdits], [true, false, false]);
+
+  const { document: opened } = await call.clientRead(id);
+  assert.equal(opened.clientEdits, false, 'the page knows to leave out the Edit button and pencils');
+  const rewrite = await call.client(id, { body: 'Mine', version: opened.version });
+  assert.equal(rewrite.status, 403);
+  assert.match(rewrite.error, /ticking off and answering/);
+  assert.equal((await call.client(id, { tick: { index: 0, text: 'Pick a plan', done: true } })).document.tasksDone, 2);
+  assert.match((await call.client(id, { answer: { index: 0, text: 'Store name?', answer: 'Pat’s' } })).document.body, />> Pat’s/);
+
+  // Daniel can still change the words, and can open it up later.
+  const daniels = await call.adminRead(id);
+  assert.equal((await call.admin(id, { body: `${daniels.document.body}\n- [ ] More`, version: daniels.document.version })).status, 200);
+  assert.equal((await call.admin(id, { clientEdits: true })).document.clientEdits, true);
+  const now = await call.clientRead(id);
+  assert.equal((await call.client(id, { body: 'Mine', version: now.document.version })).document.body, 'Mine');
+});
+
+test('before migration 0036 every document is the editable kind, and choosing fill-in says what’s missing', async () => {
+  const store = d1({ withoutFillIn: true });
+  const call = sides(store);
+  const { id, documents } = await call.start({ title: 'Setup', body: CHECKLIST });
+  assert.equal(documents[0].clientEdits, true);
+  const asked = await call.admin(id, { shared: true, clientEdits: false });
+  assert.equal(asked.status, 503);
+  assert.match(asked.error, /0036/);
+  assert.equal((await call.adminRead(id)).document.shared, false, 'nothing was shared open by mistake');
 });
 
 test('an edit over somebody else’s is refused, a tick isn’t, and the replaced words can be put back', async () => {

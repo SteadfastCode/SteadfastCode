@@ -168,7 +168,7 @@ page's routes call, so a change made here is versioned, kept and shown exactly l
 | `steadfast_add_document` | write | Starts a document on a project. It is a **draft** only Daniel sees. |
 | `steadfast_edit_document` | write | Exact `edits` (each `oldText` found once, replaced with `newText`), or a whole `body` with the `version` it was written on; a body on an old version is refused. `title` renames it. The old words are kept as a version. |
 | `steadfast_tick_document_task` | write | Ticks or unticks a checklist line by `index` and `text`, finding it again if the document has moved on. |
-| `steadfast_answer_document_question` | write | Writes the answer under a `?? ` question (numbered or bulleted ones too), replacing any answer there; the earlier words are kept. |
+| `steadfast_answer_document_question` | write | Writes the answer under a `?? ` or `??? ` question (numbered or bulleted ones too), replacing any answer there; the earlier words are kept. A question with choices (`[A, B]` tick all that apply, `(Yes, No)` pick one) takes only its options, one a line. |
 
 A change here is signed **"Daniel (through Claude)"**, which is what the project page and, once the
 document is shared, the client's activity list show. **Sharing a draft, removing a document and

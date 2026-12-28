@@ -31,6 +31,18 @@ const businessOf = (row) => {
   }
 };
 
+/** Every document's line, without bodies. Before migration 0036 there is no client_edits column. */
+async function allDocuments(env) {
+  const columns = 'id, project_id, title, version, tasks, tasks_done, shared_at, updated_at, updated_by';
+  const list = (wanted) => env.INTAKE.prepare(`SELECT ${wanted} FROM project_docs WHERE deleted_at IS NULL ORDER BY created_at LIMIT ${LIST_MAX * 5}`).all();
+  try {
+    return (await list(`${columns}, client_edits`)).results;
+  } catch (error) {
+    if (!/no such column/i.test(error.message)) throw error;
+    return (await list(columns)).results;
+  }
+}
+
 /** A document's line without the body: what a list needs to pick one. */
 const listed = (row) => ({
   id: row.id,
@@ -39,6 +51,7 @@ const listed = (row) => ({
   tasks: row.tasks,
   tasksDone: row.tasks_done,
   shared: !!row.shared_at,
+  clientEdits: row.client_edits !== 0,
   updatedAt: row.updated_at,
   updatedBy: row.updated_by,
 });
@@ -53,7 +66,13 @@ export function documentView(projectId, found) {
     projectId,
     ...document,
     tasks: tasksIn(document.body).map((task, index) => ({ index, text: task.text, done: task.done })),
-    questions: questionsIn(document.body).map((question, index) => ({ index, text: question.text, answer: question.answer })),
+    questions: questionsIn(document.body).map((question, index) => ({
+      index,
+      text: question.text,
+      kind: question.kind,
+      ...(question.options.length ? { options: question.options } : {}),
+      answer: question.answer,
+    })),
     ...(versions ? { earlierVersions: versions } : {}),
   };
 }
@@ -110,7 +129,7 @@ export const documentTools = [
       const { results: projects } = await env.INTAKE.prepare(`SELECT id, answers, status FROM projects ORDER BY updated_at DESC LIMIT ${LIST_MAX}`).all();
       let documents = [];
       try {
-        ({ results: documents } = await env.INTAKE.prepare(`SELECT id, project_id, title, version, tasks, tasks_done, shared_at, updated_at, updated_by FROM project_docs WHERE deleted_at IS NULL ORDER BY created_at LIMIT ${LIST_MAX * 5}`).all());
+        documents = await allDocuments(env);
       } catch (error) {
         if (!/no such table/i.test(error.message)) throw error;
       }
@@ -129,7 +148,9 @@ export const documentTools = [
     description:
       'One shared document in full: its Markdown body, its version (an edit names it), whether the client can see it yet, its checklist lines and its questions, ' +
       'each with the index the tick and answer tools take, and the earlier versions that are kept. ' +
-      'Questions are lines starting "?? " (also inside a list, like "1. ?? Which colors?"); their answers are the lines under them starting ">> ".',
+      'Questions are lines starting "?? " or "??? " (also inside a list, like "1. ?? Which colors?"); their answers are the lines under them starting ">> ". ' +
+      'Each question has a kind: short (one line), long (a bigger box), many (tick all that apply, written "?? Which days? [Mon, Tue]") or one (pick one, written "?? Ship abroad? (Yes, No)"), with its options. ' +
+      'clientEdits false means the client can tick and answer but not change the words.',
     inputSchema: {
       type: 'object',
       properties: ids,
@@ -148,7 +169,7 @@ export const documentTools = [
     grant: WRITE,
     description:
       'Start a document on a project, in Markdown. It begins as a draft only Daniel sees; sharing it with the client is his button on the project page. ' +
-      'Checklist lines are "- [ ] …", a question for the client to answer is a line starting "?? ".',
+      'Checklist lines are "- [ ] …". A question for the client is "?? Short answer?", "??? Longer answer?", "?? Tick all that apply? [A, B, C]" or "?? Pick one? (Yes, No)".',
     inputSchema: {
       type: 'object',
       properties: {
@@ -256,7 +277,8 @@ export const documentTools = [
     idempotent: true,
     description:
       'Write the answer under one question line of a document, replacing any answer already there (the earlier words are kept as a version). ' +
-      'index and text are the question as steadfast_get_document gave them. An empty answer clears it.',
+      'index and text are the question as steadfast_get_document gave them. An empty answer clears it. ' +
+      'A question of kind many (checkboxes) or one (pick one) is answered with its options, exactly as listed, one a line.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -269,6 +291,15 @@ export const documentTools = [
       additionalProperties: false,
     },
     async run(env, args) {
+      // A choice question's answer has to be its options, or the page couldn't show it ticked.
+      const found = await readDocument(env, String(args.projectId), String(args.documentId), SIDE);
+      const question = found ? questionsIn(found.document.body).find((one, index) => index === args.index && one.text === args.text) : null;
+      if (question?.options.length) {
+        const chosen = String(args.answer ?? '').split('\n').map((one) => one.trim()).filter(Boolean);
+        const strangers = chosen.filter((one) => !question.options.includes(one));
+        if (strangers.length) return toolProblem(`Answer with the options, one a line: ${question.options.join(', ')}. Not: ${strangers.join(', ')}.`);
+        if (question.kind === 'one' && chosen.length > 1) return toolProblem('That question takes one choice.');
+      }
       return afterChange(env, args.projectId, args.documentId, { answer: { index: args.index, text: args.text, answer: args.answer } });
     },
   },
