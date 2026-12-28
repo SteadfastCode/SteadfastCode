@@ -252,6 +252,18 @@ test('a document shared to fill in can be ticked and answered by the client but 
   assert.equal((await call.client(id, { body: 'Mine', version: now.document.version })).document.body, 'Mine');
 });
 
+test('the list counts the questions still to answer, for the orange badge, without sending the words', async () => {
+  const store = d1();
+  const call = sides(store);
+  const { id, documents } = await call.start({ title: 'Setup', body: '?? Store name?\n?? Days? [Mon, Tue]\n>> Mon\n??? Anything else?' });
+  assert.equal(documents[0].questionsOpen, 2);
+  assert.equal(documents[0].body, undefined);
+  await call.admin(id, { shared: true, clientEdits: false });
+  const answered = await call.client(id, { answer: { index: 0, text: 'Store name?', answer: 'Pat’s' } });
+  assert.equal(answered.documents[0].questionsOpen, 1);
+  assert.equal(answered.document.questionsOpen, 1);
+});
+
 test('before migration 0036 every document is the editable kind, and choosing fill-in says what’s missing', async () => {
   const store = d1({ withoutFillIn: true });
   const call = sides(store);

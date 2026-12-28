@@ -644,6 +644,10 @@
   .doc-question > label { display: block; font-weight: 600; margin: 0 0 6px; }
   .doc-question textarea { width: 100%; min-height: 2.8em; field-sizing: content; resize: vertical; }
   .doc-question input[type="text"] { width: 100%; }
+  /* The client's shortcut to their documents, under Getting started. */
+  .doc-shortcut ul { list-style: none; padding: 0; margin: 6px 0 0; }
+  .doc-shortcut li { margin: 0 0 6px; }
+  .doc-shortcut .badge { margin-left: 4px; }
   /* ??? asks for a longer answer, so its box starts bigger; it still grows with what's typed. */
   .doc-question textarea[rows="5"] { min-height: 7em; }
   /* Checkboxes and round buttons for a question with choices: a plain group, one choice a line. */
