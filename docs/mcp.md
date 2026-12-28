@@ -5,8 +5,10 @@ server that lets a chat session work the outreach board the way Daniel does on `
 instead of being told what is on it. Added 2026-12-26 (SCS-010) because the board sits behind
 Cloudflare Access, and a chat session cannot sign in to Access.
 
-This first part is **leads only**. The inbox, projects and documents, care plans and usage are
-their own items; client documents, contracts and complaints stay out until Daniel says otherwise.
+It started as **leads only**. Since 2026-12-28 it also reads and edits the **shared documents** on
+a client project (Daniel asked for it from the Deliverance project). The inbox, the rest of
+projects, care plans and usage are their own items; contracts and complaints stay out until Daniel
+says otherwise.
 
 ## What it is
 
@@ -18,7 +20,8 @@ they should when a server offers neither.
 It speaks the protocol by hand rather than through `@modelcontextprotocol/sdk`. The whole surface a
 stateless server needs is `initialize`, `ping`, `tools/list` and `tools/call`, and this site ships
 no runtime dependencies on purpose. The protocol is `server/mcp.js`, the tools are
-`server/mcp-leads.js`, and both are covered by `test/mcp.test.js`.
+`server/mcp-leads.js` and `server/mcp-documents.js`, covered by `test/mcp.test.js` and
+`test/mcp-documents.test.js`.
 
 The rules the tools follow are the board's own (`server/leads.js`), and the two read helpers come
 from the board's own routes — so a lead reads the same through a tool as it does on the page, and a
@@ -34,8 +37,8 @@ token is ignored — it would hand out writes under a name that says it cannot.
 
 | Variable | What it opens |
 |---|---|
-| `MCP_READ_TOKEN` | The three read tools. A write tool is not merely refused, it is never listed. |
-| `MCP_WRITE_TOKEN` | Those three and the four writes. |
+| `MCP_READ_TOKEN` | The five read tools. A write tool is not merely refused, it is never listed. |
+| `MCP_WRITE_TOKEN` | Those five and the eight writes. |
 | `MCP_LOG_LEVEL` | `off`, `light` (default), `normal`, `verbose`. Light says every refusal and where it came from; verbose adds each call's arguments. Nothing ever logs a token. |
 
 Since 2026-12-27 a bearer can also be an access token from the OAuth flow below, which is how
@@ -152,3 +155,23 @@ a project from a lead all stay on the board, where Daniel is looking at it.
 
 A touch written by a tool is logged with `who = 'mcp'`, and the board shows that beside the line, so
 the log always says which came from a chat and which from the page.
+
+### Shared documents (2026-12-28)
+
+The documents on a client project (`server/documents.js`), through the same functions the project
+page's routes call, so a change made here is versioned, kept and shown exactly like one made there.
+
+| Tool | Grant | Does |
+|---|---|---|
+| `steadfast_list_documents` | read | Every project, with its business name, status and documents (no bodies). `project` filters on the id or business name. |
+| `steadfast_get_document` | read | One document: the Markdown, its version, whether it is shared, its checklist lines and its questions numbered the way the two tools below take them, and the earlier versions kept. |
+| `steadfast_add_document` | write | Starts a document on a project. It is a **draft** only Daniel sees. |
+| `steadfast_edit_document` | write | Exact `edits` (each `oldText` found once, replaced with `newText`), or a whole `body` with the `version` it was written on; a body on an old version is refused. `title` renames it. The old words are kept as a version. |
+| `steadfast_tick_document_task` | write | Ticks or unticks a checklist line by `index` and `text`, finding it again if the document has moved on. |
+| `steadfast_answer_document_question` | write | Writes the answer under a `?? ` question (numbered or bulleted ones too), replacing any answer there; the earlier words are kept. |
+
+A change here is signed **"Daniel (through Claude)"**, which is what the project page and, once the
+document is shared, the client's activity list show. **Sharing a draft, removing a document and
+putting an old version back stay on the project page**: sharing is the moment a client first sees
+the words, and that is Daniel's to decide while looking at them. The text belongs to the client and
+lives only in the database; this repo is public, so never paste a document into it.
