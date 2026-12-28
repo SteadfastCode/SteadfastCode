@@ -38,6 +38,9 @@ token is ignored — it would hand out writes under a name that says it cannot.
 | `MCP_WRITE_TOKEN` | Those three and the four writes. |
 | `MCP_LOG_LEVEL` | `off`, `light` (default), `normal`, `verbose`. Light says every refusal and where it came from; verbose adds each call's arguments. Nothing ever logs a token. |
 
+Since 2026-12-27 a bearer can also be an access token from the OAuth flow below, which is how
+claude.ai connects. The two fixed tokens are tried first and work exactly as they always have.
+
 Make them with `openssl rand -hex 32`, and set them in **Cloudflare → Pages → steadfastcode →
 Settings → Variables and secrets** as secrets, on Production. Nothing is read from this repo.
 
@@ -58,11 +61,71 @@ curl -s https://steadfastcode.tech/api/mcp \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 400
 ```
 
-**claude.ai and the phone apps are not covered yet.** A custom connector is called from Anthropic's
-cloud, and the dialog that adds one has nowhere to type a bearer token — it signs in with OAuth. So
-this endpoint is usable today from Claude Code and anything like it, and making it a claude.ai
-custom connector needs an OAuth flow in front of it (Plumb's `/authorize` and `/oauth/token` are
-the pattern to copy). That is a later item, not this one.
+### claude.ai and the phone apps: signing in
+
+A custom connector is called from Anthropic's cloud, and the dialog that adds one has nowhere to
+type a bearer token — it signs in with OAuth. So since 2026-12-27 (SCS-011) there is an OAuth
+authorization-code flow with PKCE in front of the same endpoint, built the way Plumb's `/authorize`
+and `/oauth/token` already do it with the real connector. The rules are `server/mcp-oauth.js`, the
+tables are `migrations/0035_mcp_oauth.sql`, and `test/mcp-oauth.test.js` walks the whole flow.
+
+| Path | Who calls it | Behind Access? |
+|---|---|---|
+| `/.well-known/oauth-protected-resource[/api/mcp]` | Claude's servers, first | No |
+| `/.well-known/oauth-authorization-server[/...]` | Claude's servers | No |
+| `/api/oauth/register` | Claude's servers (RFC 7591) | No |
+| `/api/admin/mcp/authorize` | **Daniel's browser** — the approval page | **Yes** |
+| `/api/oauth/token` | Claude's servers: the exchange and every refresh | No |
+| `/api/oauth/revoke` | Claude's servers when a connector is removed (RFC 7009) | No |
+| `/api/admin/mcp/connections` | Daniel: what is connected, and signing one out | **Yes** |
+
+The approval page is under `/api/admin` on purpose: that is the path Cloudflare Access already
+guards and the admin middleware checks again, so **the only person who can approve a connection is
+whoever can sign in to `/admin`** — no new password for this. The token endpoint is deliberately
+outside Access, because the client holding the code is a machine with nobody at the keyboard. The
+middleware also refuses a POST whose `Origin` is not this site, so a page somewhere else cannot walk
+Daniel's browser through an approval he did not read.
+
+What the flow issues is a **connection**: an access token good for an hour and a refresh token good
+for ninety days, pushed out by every refresh. Both are stored only as an HMAC-SHA256 keyed by
+`MCP_OAUTH_KEY` — nothing replayable is in the database — and the access token's own grants are
+SCS-010's: the approval page's one tick is what decides whether it is read only or read and write,
+and a read-only connection is never shown a write tool. A refresh token is retired on every use, and
+a retired one presented again revokes the connection outright (OAuth 2.1 §4.3.1).
+
+To sign a connection out, open `/api/admin/mcp/connections` and say so; the client has to sign in
+again. To retire every connection at the same moment, change `MCP_OAUTH_KEY` on the Pages project —
+every stored hash was keyed with it.
+
+| Variable | What it does |
+|---|---|
+| `MCP_OAUTH_KEY` | The flow's one secret, as a Pages **secret**. Unset (or shorter than 24 characters) and the discovery documents are not published, the endpoints refuse, and the 401 from `/api/mcp` points nowhere — the fixed bearer tokens above are untouched either way. |
+
+### Go-live for SCS-011, in order
+
+1. **The migration, before the merge** (box only — the Cloudflare token is on the box):
+   `set -a; . ~/.config/steadfast-ai/cloudflare.env; set +a` then
+   `~/repos/steadfast-analytics/node_modules/.bin/wrangler d1 execute steadfast-intake --remote --file migrations/0035_mcp_oauth.sql`.
+   It should report two tables and four indexes created.
+2. **The secret** (Cloudflare → Pages → `steadfastcode` → Settings → Variables and secrets →
+   Production, as a **secret**): `MCP_OAUTH_KEY`, made with `openssl rand -hex 32`. No other
+   Cloudflare setting changes — no new Access application, no DNS, no headers — because the
+   approval page sits under `/api/admin`, which the existing Access application already covers.
+3. **Check the deploy is serving discovery**, once the merge has built:
+   `curl -s https://steadfastcode.tech/.well-known/oauth-protected-resource/api/mcp` should name
+   `https://steadfastcode.tech/api/mcp` and this site as its authorization server. A 404 here means
+   step 2 has not taken effect yet.
+4. **Add the connector**: claude.ai → Settings → Connectors → Add custom connector →
+   `https://steadfastcode.tech/api/mcp`. Claude opens the approval page; sign in to Access as usual,
+   tick "Let it write too" only if you want that, and press Allow. The connector should come back
+   connected, with the lead tools listed.
+5. **Check it from the phone app** as well — it is the same connection, so nothing more to set up.
+6. Open `/api/admin/mcp/connections` and confirm the connection is listed, then keep that URL
+   handy: it is where you sign one out.
+
+If anything in the dialog fails, set `MCP_LOG_LEVEL=normal` on the Pages project for a few minutes
+and read the deployment's log: every refusal says which step refused it and where the decision came
+from.
 
 ## The tools
 

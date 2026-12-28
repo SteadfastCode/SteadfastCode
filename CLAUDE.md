@@ -103,6 +103,15 @@ under `docs/research/` and `docs/hosting.md`.
   tokens, `MCP_READ_TOKEN` and `MCP_WRITE_TOKEN`; with neither set the endpoint serves nothing, and
   a read token is never shown a write tool. `docs/mcp.md` has the setup; the inbox, projects and
   documents, care and usage are later items.
+  **Signing in instead of pasting a token** (2026-12-27, SCS-011, `server/mcp-oauth.js`,
+  `migrations/0035_mcp_oauth.sql`): claude.ai's custom connector dialog has nowhere to type a bearer,
+  so the same endpoint also takes an access token from an OAuth authorization-code flow with PKCE —
+  discovery under `/.well-known/`, `/api/oauth/register|token|revoke` for Claude's servers, and the
+  approval page at `/api/admin/mcp/authorize`, which is under `/api/admin` on purpose so Cloudflare
+  Access is the sign-in and only Daniel can approve. One tick there decides read only or read and
+  write. Tokens are kept as HMACs keyed by `MCP_OAUTH_KEY` (unset, the whole flow is off and the
+  fixed tokens are untouched); an hour for an access token, ninety days for a refresh token, retired
+  on every use. `/api/admin/mcp/connections` lists them and signs one out.
 - **`functions/api/contact.js`** is the only public server code: a Cloudflare Pages Function that forwards the
   form to a lead intake if `CONTACT_FORWARD_URL` is set, else emails through Resend, else redirects
   with `?sent=0`. On GitHub Pages it does not run; the contact page's inline script sees the 404/405
