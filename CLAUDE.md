@@ -84,7 +84,8 @@ under `docs/research/` and `docs/hosting.md`.
   version it was made to, and the words an edit replaces are kept (`project_doc_versions`). Each
   line has a pencil that edits just that line in place, the editors have format buttons, and
   `?? A question` is our own line: it draws a box to answer in, and the answer is kept under it as
-  `>> ` lines (2026-12-23). A
+  `>> ` lines (2026-12-23); a list item can be one too, `1. ?? Which colors?`, its answer lines
+  indented under the item's words (2026-12-28). A
   document's text lives only in the database: this repo is public, so never commit one.
   Routes: `functions/api/client/documents/`, `functions/api/admin/projects/[id]/documents/`.
 - **The notifications bell** (2026-12-10, `server/notifications.js`, `migrations/0031_notification_bell.sql`):
@@ -103,6 +104,10 @@ under `docs/research/` and `docs/hosting.md`.
   tokens, `MCP_READ_TOKEN` and `MCP_WRITE_TOKEN`; with neither set the endpoint serves nothing, and
   a read token is never shown a write tool. `docs/mcp.md` has the setup; the inbox, projects and
   documents, care and usage are later items.
+  **Shared documents on it too** (2026-12-28, `server/mcp-documents.js`, Daniel asked from the
+  Deliverance project): list, read, start (as a draft), edit (exact edits or a whole body with its
+  version), tick a line and answer a question, all through `server/documents.js`, signed
+  "Daniel (through Claude)". Sharing, removing and restoring stay on the project page.
   **Signing in instead of pasting a token** (2026-12-27, SCS-011, `server/mcp-oauth.js`,
   `migrations/0035_mcp_oauth.sql`): claude.ai's custom connector dialog has nowhere to type a bearer,
   so the same endpoint also takes an access token from an OAuth authorization-code flow with PKCE —

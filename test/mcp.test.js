@@ -144,15 +144,18 @@ test('there is no event stream and no session to end', async () => {
 test('a read-only token is never shown a write tool', async () => {
   const env = envWith(fakeIntake());
   const reads = (await rpc(env, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, READ_TOKEN)).body.result.tools;
-  assert.deepEqual(reads.map((t) => t.name), ['steadfast_list_leads', 'steadfast_get_lead', 'steadfast_leads_due']);
+  assert.deepEqual(reads.map((t) => t.name), ['steadfast_list_leads', 'steadfast_get_lead', 'steadfast_leads_due', 'steadfast_list_documents', 'steadfast_get_document']);
   assert.ok(reads.every((t) => t.annotations.readOnlyHint), 'every tool a read token sees says it only reads');
   const all = (await rpc(env, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, WRITE_TOKEN)).body.result.tools;
-  assert.equal(all.length, 7);
-  assert.deepEqual(all.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['steadfast_add_lead', 'steadfast_set_lead_status', 'steadfast_log_lead_touch', 'steadfast_set_lead_followup']);
+  assert.equal(all.length, 13);
+  assert.deepEqual(all.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [
+    'steadfast_add_lead', 'steadfast_set_lead_status', 'steadfast_log_lead_touch', 'steadfast_set_lead_followup',
+    'steadfast_add_document', 'steadfast_edit_document', 'steadfast_tick_document_task', 'steadfast_answer_document_question',
+  ]);
 });
 
 test('every tool says what it does, takes a checked object, and none of them deletes or sends', () => {
-  for (const tool of leadTools) {
+  for (const tool of mcp.TOOLS) {
     assert.match(tool.name, /^steadfast_[a-z_]+$/, `${tool.name} is named for this server`);
     assert.ok(tool.description.length > 60, `${tool.name} describes itself`);
     assert.ok([READ, WRITE].includes(tool.grant), `${tool.name} declares a grant`);
@@ -166,6 +169,7 @@ test('every tool says what it does, takes a checked object, and none of them del
   }
   assert.equal(toolsFor(leadTools, [READ]).length, 3);
   assert.equal(toolsFor(leadTools, [READ, WRITE]).length, 7);
+  assert.equal(toolsFor(mcp.TOOLS, [READ]).length, 5);
 });
 
 test('a read token calling a write tool is refused by name, and nothing is written', async () => {

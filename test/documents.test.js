@@ -105,6 +105,27 @@ test('a question line draws an answer box, and its answer is the >> lines under 
   assert.equal(answerQuestion('  ?? Indented\n- x', { index: 0, text: 'Indented', answer: 'a' }), '  ?? Indented\n  >> a\n- x');
 });
 
+test('a numbered or bulleted list item can be a question and keep its number', () => {
+  const body = 'Intro\n\n1. ?? Which colors?\n   >> Blue\n   >> and gold\n2. ?? Any logo?\n3. Plain item\n\n- ?? Bullet question';
+  const questions = questionsIn(body);
+  assert.deepEqual(questions.map((one) => [one.text, one.answer]), [['Which colors?', 'Blue\nand gold'], ['Any logo?', ''], ['Bullet question', '']]);
+
+  const html = renderMarkdown(body, { canTick: true });
+  assert.match(html, /<ol><li><div class="doc-question"><label for="doc-q0">Which colors\?<\/label><textarea[^>]*>Blue\nand gold<\/textarea>/, 'the first item is a question box, inside the list');
+  assert.match(html, /<li><div class="doc-question"><label for="doc-q1">Any logo\?/);
+  assert.match(html, /<li>Plain item<\/li><\/ol>/, 'one list, so the numbers carry on');
+  assert.doesNotMatch(html, /\?\? /, 'no question mark pair is left showing as text');
+  assert.match(html, /<ul><li><div class="doc-question"><label for="doc-q2">Bullet question/);
+
+  // The answer goes under the item's words, so the list stays one list.
+  assert.equal(answerQuestion(body, { index: 1, text: 'Any logo?', answer: 'Not yet' }), body.replace('2. ?? Any logo?', '2. ?? Any logo?\n   >> Not yet'));
+  assert.equal(answerQuestion(body, { index: 0, text: 'Which colors?', answer: 'Red' }), body.replace('   >> Blue\n   >> and gold', '   >> Red'));
+  assert.equal(answerQuestion('10) ?? Q', { index: 0, text: 'Q', answer: 'a' }), '10) ?? Q\n    >> a');
+
+  const editable = renderMarkdown(body, { editable: true });
+  assert.match(editable, /<li class="doc-line" data-lines="2-4"><div class="doc-question">/, 'its pencil covers the answer lines too');
+});
+
 test('an editable page marks each block and list item with the lines it came from', () => {
   const html = renderMarkdown('# Top\n\nOne\ntwo\n\n- a\n  more\n  - [ ] b\n\n?? Q\n>> A', { editable: true });
   const marks = [...html.matchAll(/data-lines="(\d+-\d+)"/g)].map((mark) => mark[1]);

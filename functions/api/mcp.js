@@ -8,7 +8,7 @@
 // instead — a fixed one, or an access token from the OAuth flow, whose approval page IS behind
 // Access — and with neither configured the endpoint serves nothing at all.
 //
-//   MCP_READ_TOKEN   reads only — the seven tools' three reads
+//   MCP_READ_TOKEN   reads only — the leads' three reads and the documents' two
 //   MCP_WRITE_TOKEN  reads and writes; no tool here deletes anything or sends anything to anyone
 //   MCP_OAUTH_KEY    the OAuth flow's one secret (2026-12-27, SCS-011); unset, that flow is off
 //   MCP_LOG_LEVEL    off | light | normal | verbose (default light), to the deployment's log
@@ -23,15 +23,22 @@
 import { handle, makeLog, grantsFrom, toolsFor } from '../../server/mcp.js';
 import { authenticateBearer, bearerFrom, oauthReady, resourceMetadataUrl } from '../../server/mcp-oauth.js';
 import { leadTools } from '../../server/mcp-leads.js';
+import { documentTools } from '../../server/mcp-documents.js';
+
+/** Leads first (SCS-010), then the shared documents on a project (2026-12-28). */
+export const TOOLS = [...leadTools, ...documentTools];
 
 const SERVER_INFO = { name: 'steadfast-code', title: 'Steadfast Code', version: '1.0.0' };
 
 const INSTRUCTIONS =
   'The admin tools for Steadfast Code (steadfastcode.tech), Daniel Ecker\'s web design and local SEO shop in Lititz, PA. ' +
-  'This part is the outreach board: the leads Daniel is working, what has been said to each one and what is next. ' +
+  'Two parts. The outreach board: the leads Daniel is working, what has been said to each one and what is next. ' +
   'Read with steadfast_list_leads, steadfast_get_lead and steadfast_leads_due; write with steadfast_add_lead, ' +
   'steadfast_set_lead_status, steadfast_log_lead_touch and steadfast_set_lead_followup. ' +
-  'Nothing here deletes a lead or sends mail or a message — those stay on the board at /admin/leads.';
+  'And the shared documents on a client project, Markdown pages like a setup checklist that Daniel and the client both work through: ' +
+  'read with steadfast_list_documents and steadfast_get_document; write with steadfast_add_document, steadfast_edit_document, ' +
+  'steadfast_tick_document_task and steadfast_answer_document_question. A document\'s words belong to the client: use them for the work, and do not copy them anywhere public. ' +
+  'Nothing here deletes a lead or a document, shares a draft with a client, or sends mail or a message — those stay on the admin pages.';
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -77,7 +84,7 @@ export async function onRequestPost({ request, env }) {
     return rpcError(-32002, 'The INTAKE database is not bound to this deployment.', 503);
   }
 
-  const tools = leadTools;
+  const tools = TOOLS;
   log('normal', `${gate.how}: ${toolsFor(tools, gate.grants).length} of ${tools.length} tools in reach (source: the Authorization header)`);
 
   let body;

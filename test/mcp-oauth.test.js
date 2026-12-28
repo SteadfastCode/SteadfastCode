@@ -163,7 +163,7 @@ test('with no key set nothing is published, the flow refuses, and the fixed toke
   const refused = await toolList(env, 'nope');
   assert.equal(refused.status, 401);
   assert.equal(refused.headers.get('www-authenticate'), 'Bearer realm="steadfast-code"', 'nowhere to point it');
-  assert.equal((await toolList(env, WRITE_TOKEN)).body.result.tools.length, 7, 'Claude Code is unaffected');
+  assert.equal((await toolList(env, WRITE_TOKEN)).body.result.tools.length, 13, 'Claude Code is unaffected');
 });
 
 test('a key too short to be real leaves the flow off', () => {
@@ -306,7 +306,7 @@ test('a read-only connection never sees a write tool, and is refused one by name
   const readOnly = await signIn(env);
   assert.equal(readOnly.scope, 'read');
   const tools = (await toolList(env, readOnly.access_token)).body.result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ['steadfast_list_leads', 'steadfast_get_lead', 'steadfast_leads_due']);
+  assert.deepEqual(tools.map((t) => t.name), ['steadfast_list_leads', 'steadfast_get_lead', 'steadfast_leads_due', 'steadfast_list_documents', 'steadfast_get_document']);
   const refused = await rpc(env, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'steadfast_add_lead', arguments: { business: 'Somewhere' } } }, readOnly.access_token);
   assert.match(refused.body.error.message, /needs the write grant/);
   assert.equal(env.INTAKE.tables.mcp_grants.length, 1);
@@ -317,8 +317,8 @@ test('ticking the box on the approval page is what makes a connection able to wr
   const both = await signIn(env, { write: true });
   assert.equal(both.scope, 'read write');
   const tools = (await toolList(env, both.access_token)).body.result.tools;
-  assert.equal(tools.length, 7);
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['steadfast_add_lead', 'steadfast_set_lead_status', 'steadfast_log_lead_touch', 'steadfast_set_lead_followup']);
+  assert.equal(tools.length, 13);
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['steadfast_add_lead', 'steadfast_set_lead_status', 'steadfast_log_lead_touch', 'steadfast_set_lead_followup', 'steadfast_add_document', 'steadfast_edit_document', 'steadfast_tick_document_task', 'steadfast_answer_document_question']);
   assert.deepEqual(grantsFromScope('read'), ['read']);
   assert.deepEqual(grantsFromScope('read write'), ['read', 'write']);
   assert.deepEqual(grantsFromScope('read write admin everything'), ['read', 'write'], 'a word this server does not know grants nothing');

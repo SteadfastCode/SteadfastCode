@@ -6,7 +6,9 @@
 // lines, tables, quotes, code, rules, bold, italic and links. One line of our own: a question to
 // answer in writing (2026-12-23, Daniel). `?? What's the store called?` draws a box to type in, and
 // the answer is kept in the document on the lines under it, each starting `>> `, so a downloaded
-// .md still reads as question and answer. Both sides can type anything into a
+// .md still reads as question and answer. A list item can be a question too, `1. ?? Which colors?`
+// (2026-12-28): it keeps its number or bullet and its answer lines sit under it, indented to the
+// item's words so the list stays one list. Both sides can type anything into a
 // document, so every character is escaped before any markup is added, and a link may only be a web
 // or email address. HTML in a document shows as the text it is.
 
@@ -20,6 +22,9 @@ const QUOTE = /^\s*>\s?/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TASK = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s+)(.*)$/;
 const QUESTION = /^(\s*)\?\?\s+(.*\S)\s*$/;
+// The same question as a list item: indent, marker and the space after it, then the words.
+const LISTED_QUESTION = /^(\s*)((?:[-*+]|\d{1,9}[.)])\s+)\?\?\s+(.*\S)\s*$/;
+const ITEM_QUESTION = /^\?\?\s+(.*\S)\s*$/;
 const ANSWER = /^\s*>>(?: |$)/;
 const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
@@ -58,6 +63,18 @@ export function tickTask(body, { index, text, done }) {
   return lines.join('\n');
 }
 
+/**
+ * A question line, plain or in a list: its words and the indent its answer lines take. A list
+ * item's answers go under its words rather than its marker, so they belong to the item.
+ */
+function questionOn(line) {
+  const plain = line.match(QUESTION);
+  if (plain) return { text: plain[2], answerIndent: plain[1] };
+  const listed = line.match(LISTED_QUESTION);
+  if (listed) return { text: listed[3], answerIndent: ' '.repeat(listed[1].length + listed[2].length) };
+  return null;
+}
+
 /** Every question line, in order: { line, end, text, answer }. `end` is its last answer line. */
 export function questionsIn(body) {
   const lines = linesOf(body);
@@ -68,12 +85,12 @@ export function questionsIn(body) {
       inCode = !inCode;
       continue;
     }
-    const question = inCode ? null : lines[line].match(QUESTION);
+    const question = inCode ? null : questionOn(lines[line]);
     if (!question) continue;
     const answer = [];
     let end = line;
     while (end + 1 < lines.length && ANSWER.test(lines[end + 1])) answer.push(lines[++end].replace(/^\s*>> ?/, ''));
-    questions.push({ line, end, text: question[2], answer: answer.join('\n') });
+    questions.push({ line, end, text: question.text, answer: answer.join('\n') });
     line = end;
   }
   return questions;
@@ -92,7 +109,7 @@ export function answerQuestion(body, { index, text, answer }) {
     question = same[0];
   }
   const lines = linesOf(body);
-  const indent = lines[question.line].match(QUESTION)[1];
+  const indent = questionOn(lines[question.line]).answerIndent;
   const words = String(answer ?? '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
   const answerLines = words ? words.split('\n').map((one) => (one ? `${indent}>> ${one}` : `${indent}>>`)) : [];
   lines.splice(question.line + 1, question.end - question.line, ...answerLines);
@@ -180,6 +197,14 @@ export function renderMarkdown(body, { canTick = false, editable = false } = {})
           continue;
         }
         if (item[1].length < depth || /\d/.test(item[2]) !== ordered) break;
+        const asked = line.match(TASK) ? null : item[3].match(ITEM_QUESTION);
+        if (asked) {
+          const first = at;
+          at += 1;
+          const answer = answerLines();
+          items.push({ words: [], question: questionBox(asked[1], answer), task: null, inside: [], first, last: at - 1 });
+          continue;
+        }
         const task = line.match(TASK);
         items.push({ words: [task ? task[4].trim() : item[3]], task: task ? { index: taskCount++, done: task[2] !== ' ' } : null, inside: [], first: at, last: at });
         at += 1;
@@ -200,10 +225,11 @@ export function renderMarkdown(body, { canTick = false, editable = false } = {})
       }
       break;
     }
-    const itemHtml = ({ words, task, inside, first, last }) => {
+    const itemHtml = ({ words, question: asked, task, inside, first, last }) => {
       const text = inline(words.join(' '));
       const marks = lineMark(first, last);
       const edit = pencil(first, last);
+      if (asked) return editable ? `<li class="doc-line"${marks}>${asked}${edit}${inside.join('')}</li>` : `<li>${asked}${inside.join('')}</li>`;
       if (!task) return editable ? `<li class="doc-line"${marks}><span class="doc-words">${text}</span>${edit}${inside.join('')}</li>` : `<li>${text}${inside.join('')}</li>`;
       const box = `<input type="checkbox" data-task="${task.index}"${task.done ? ' checked' : ''}${canTick ? '' : ' disabled'}>`;
       return `<li class="doc-task${task.done ? ' done' : ''}${editable ? ' doc-line' : ''}"${marks}><label>${box}<span>${text}</span></label>${edit}${inside.join('')}</li>`;
@@ -213,12 +239,21 @@ export function renderMarkdown(body, { canTick = false, editable = false } = {})
     return `<${tag}${start}>${items.map(itemHtml).join('')}</${tag}>`;
   }
 
+  /** The answer lines from `at` on, which are part of the question above them. */
+  function answerLines() {
+    const answer = [];
+    while (at < lines.length && ANSWER.test(lines[at])) answer.push(lines[at++].replace(/^\s*>> ?/, ''));
+    return answer;
+  }
+
   /** A question and the box its answer is typed in; the answer lines under it are part of it. */
   function question() {
     const text = lines[at].match(QUESTION)[2];
-    const answer = [];
     at += 1;
-    while (at < lines.length && ANSWER.test(lines[at])) answer.push(lines[at++].replace(/^\s*>> ?/, ''));
+    return questionBox(text, answerLines());
+  }
+
+  function questionBox(text, answer) {
     const index = questionCount++;
     const box = `<textarea id="doc-q${index}" data-question="${index}" rows="2" placeholder="${canTick ? 'Type your answer here' : 'Not answered yet'}"${canTick ? '' : ' disabled'}>${escapeHtml(answer.join('\n'))}</textarea>`;
     return `<div class="doc-question"><label for="doc-q${index}">${inline(text)}</label>${box}<span class="doc-saved muted" data-question-said="${index}" role="status"></span></div>`;
