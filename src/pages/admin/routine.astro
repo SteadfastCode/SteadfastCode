@@ -48,17 +48,18 @@ const v = Date.now().toString(36);
     .repos [id] { scroll-margin-top: calc(34vh + 90px); }
   }
   .area-now h2 { margin-top: 0; }
-  .layout { display: grid; gap: 14px; grid-template-areas: "needs" "repos" "fires" "checks"; }
+  .layout { display: grid; gap: 14px; grid-template-areas: "needs" "repos" "fires" "checks" "signin"; }
   .layout > * { min-width: 0; margin: 0; }
   .area-needs { grid-area: needs; }
   .area-repos { grid-area: repos; }
   .area-fires { grid-area: fires; }
   .area-checks { grid-area: checks; }
+  .area-signin { grid-area: signin; }
   @media (min-width: 1100px) {
     .layout {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 27rem);
-      grid-template-rows: auto auto auto 1fr;
-      grid-template-areas: "repos needs" "repos fires" "repos checks" "repos .";
+      grid-template-rows: auto auto auto auto 1fr;
+      grid-template-areas: "repos needs" "repos fires" "repos checks" "repos signin" "repos .";
       align-items: start;
     }
   }
@@ -133,6 +134,14 @@ const v = Date.now().toString(36);
   .line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
   h2 + .line { border-top: 0; }
   .item, .line, .run { overflow-wrap: anywhere; }
+  /* The box's Claude sign-in (2026-12-31): when it ends, and the steps to renew it. */
+  .area-signin h2 { margin-top: 0; }
+  .area-signin p { margin: 0 0 8px; }
+  .area-signin .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+  .area-signin ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+  .area-signin .code { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .area-signin .code input { flex: 1 1 220px; min-width: 0; font-family: ui-monospace, monospace; }
+  .area-signin a.open { font-weight: 700; }
 </style>
 <script src={`/admin/app.js?v=${v}`} defer></script>
 <script src={`/admin/tools.js?v=${v}`} defer></script>
@@ -146,6 +155,7 @@ const v = Date.now().toString(36);
   // fetches the whole view, paints it, and fetches again every 15 seconds while it's showing.
   // Open lists stay open across a repaint. A queue button asks once more before it sends, then
   // shows the box's answer under itself and refreshes the view.
+  import { loginCard, parseLoginReply } from '../../../server/box-login.js';
   import { groupItems, itemActions, attentionSummary, fireStatus, withoutHidden, verdict, usageLine, superchargeCard, pullState, relative, answerLine, firstLine, fireWords, auditParked, groupHuman, settleConfirm, alreadyDone, bucketOf, SETTLE_WAYS, SETTLE_MAX } from '../../../server/routine.js';
 
   const REFRESH_MS = 15_000;
@@ -175,6 +185,12 @@ const v = Date.now().toString(36);
   const TILES_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="6" height="8" rx="1"/><rect x="9" y="1" width="6" height="5" rx="1"/><rect x="1" y="11" width="6" height="4" rx="1"/><rect x="9" y="8" width="6" height="7" rx="1"/></svg>';
   const LIST_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="1" y="2" width="14" height="3" rx="1"/><rect x="1" y="6.5" width="14" height="3" rx="1"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg>';
   let reposLayout = readLayout();
+  // The sign-in in progress on this page (Sign in the box): its id and Claude's link from the box's
+  // answer, the code as typed so far, and the last thing to tell Daniel. The live view never
+  // carries the link, so a reload mid-sign-in offers to start over instead.
+  const signin: { id: string | null; kind: string | null; url: string | null; code: string; note: string; busy: boolean } = { id: null, kind: null, url: null, code: '', note: '', busy: false };
+  // How long the page keeps asking while the box checks a new sign-in (a test message can take a minute or two).
+  const LOGIN_REPLY_TRIES = 20;
 
   function readLayout(): 'tiles' | 'list' {
     try {
@@ -209,6 +225,9 @@ const v = Date.now().toString(36);
     // A button waiting for its second tap would lose it to a repaint; the next tick will do.
     // A pull is Daniel asking, so it repaints anyway and the half-pressed button starts over.
     if (busy || (!asked && app.querySelector('button.arming'))) return;
+    // Nor while Daniel is pasting a sign-in code: the repaint would take the box out from under him.
+    const codeBox = app.querySelector<HTMLInputElement>('input[data-login-code]');
+    if (!asked && codeBox && (codeBox.value || document.activeElement === codeBox)) return;
     try {
       lastView = await callApi('/routine');
       paint(lastView);
@@ -239,6 +258,7 @@ const v = Date.now().toString(36);
         <p class="note" data-note="fire:any">${escapeHtml(notes.get('fire:any') ?? '')}</p>
         <p class="facts"><span${usageTone}>${escapeHtml(usageLine(status.usage))}</span> · ${escapeHtml(gateText)}</p>
         ${superchargeHtml(status.supercharge)}
+        ${signinWarning(status.login)}
         <p class="facts">Last fire ${escapeHtml(relative(lastFire?.at))}${lastFire ? ` (${escapeHtml(fireWords(lastFire))})` : ''} · next ${escapeHtml(relative(live.next_fire_at))} · box checked in ${escapeHtml(relative(live.as_of))}</p>
         ${errorLine}
       </section>
@@ -256,8 +276,130 @@ const v = Date.now().toString(36);
         </div>
         ${firesHtml(live.fires ?? [])}
         ${checksHtml(status.checks ?? [])}
+        ${signinHtml(status.login)}
       </div>`;
     wire();
+  }
+
+  /** A line in the top card when the Claude sign-in is close to running out, pointing at its card. */
+  function signinWarning(login: any): string {
+    const card = loginCard(login);
+    if (!card || card.tone === 'ok') return '';
+    return `<p class="facts tone-${card.tone}">${escapeHtml(card.cliLine)} <a href="#signin">Sign in the box</a></p>`;
+  }
+
+  /** The box's Claude sign-ins: when each ends, and Sign in the box with its two steps. */
+  function signinHtml(login: any): string {
+    const card = loginCard(login);
+    if (!card) return '';
+    const head = `<h2 id="signin">Box sign-in</h2>
+      <p class="tone-${card.tone}">${escapeHtml(card.cliLine)}</p>
+      <p class="facts">${escapeHtml(card.tokenLine)}</p>
+      ${card.lastLine && !signin.id ? `<p class="facts${card.lastOk ? '' : ' tone-bad'}">${escapeHtml(card.lastLine)}</p>` : ''}`;
+    const note = `<p class="note" aria-live="polite">${escapeHtml(signin.note)}</p>`;
+    // This page started a sign-in and has its link: the two steps.
+    if (signin.id && signin.url) {
+      const what = signin.kind === 'token' ? 'the yearly token' : 'the box';
+      return `<section class="card area-signin">${head}
+        <ol>
+          <li><a class="open" href="${escapeHtml(signin.url)}" target="_blank" rel="noopener noreferrer">Open Claude’s sign-in page</a> and sign in as the box’s account. Claude shows a code at the end.</li>
+          <li>Paste that code here to sign ${what} in:
+            <div class="code">
+              <input type="text" data-login-code value="${escapeHtml(signin.code)}" placeholder="The code from Claude’s page" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Sign-in code">
+              <button type="button" data-login-finish ${signin.busy ? 'disabled' : ''}>Finish</button>
+              <button type="button" data-login-cancel ${signin.busy ? 'disabled' : ''}>Cancel</button>
+            </div>
+          </li>
+        </ol>
+        ${note}</section>`;
+    }
+    // A sign-in is open on the box, but this page doesn't have its link (a reload, another device).
+    const pending = card.pending && card.pending.id !== signin.id ? card.pending : null;
+    const pendingLine = pending ? `<p class="facts">A sign-in started ${escapeHtml(relative(pending.startedAt))} is still waiting for its code. Starting again replaces it.</p>` : '';
+    const disabled = signin.busy ? ' disabled' : '';
+    return `<section class="card area-signin">${head}${pendingLine}
+      <div class="acts">
+        <button type="button" data-login-start="cli"${disabled}>Sign in the box</button>
+        <button type="button" data-login-start="token"${disabled}>Set the yearly token</button>
+      </div>
+      ${note}</section>`;
+  }
+
+  /** One sign-in step to the box, then its answer, asking again while the box works on it. */
+  async function loginStep(request: Record<string, unknown>, tries: number) {
+    let answer = await callApi('/routine/login', { method: 'POST', body: JSON.stringify(request) });
+    for (let attempt = 0; !answer.done && attempt < tries; attempt += 1) {
+      signin.note = answer.request_status === 'pending' ? 'Waiting for the box to pick it up…' : 'The box is on it…';
+      paintSignin();
+      answer = await callApi(`/routine/reply/${answer.id}`);
+    }
+    return answer.done ? parseLoginReply(answer.reply.text) : null;
+  }
+
+  /** Repaint just enough for the sign-in card's note and buttons, without a fetch. */
+  function paintSignin() {
+    if (lastView) paint(lastView);
+  }
+
+  async function loginStart(kind: string) {
+    signin.busy = true;
+    signin.note = 'Asking the box to start a sign-in…';
+    paintSignin();
+    try {
+      const reply = await loginStep({ step: 'start', kind }, REPLY_TRIES);
+      if (reply?.ok && reply.id && reply.url) {
+        Object.assign(signin, { id: reply.id, kind, url: reply.url, code: '', note: '' });
+      } else {
+        signin.note = reply ? reply.words : 'The box hasn’t answered yet. Try again in a minute.';
+      }
+    } catch (error) {
+      signin.note = reasonFor(error);
+    } finally {
+      signin.busy = false;
+    }
+    paintSignin();
+  }
+
+  async function loginFinish() {
+    const code = signin.code.trim();
+    if (!code) {
+      signin.note = 'Paste the code from Claude’s page first.';
+      paintSignin();
+      return;
+    }
+    signin.busy = true;
+    signin.note = 'Sent. The box is checking the new sign-in with a test message, which can take a minute…';
+    paintSignin();
+    try {
+      const reply = await loginStep({ step: 'finish', id: signin.id, code }, LOGIN_REPLY_TRIES);
+      if (!reply) {
+        signin.note = 'The box is still checking. This card will show the result once it’s done.';
+        Object.assign(signin, { id: null, url: null, code: '' });
+      } else if (reply.ok) {
+        Object.assign(signin, { id: null, url: null, code: '', note: reply.words });
+      } else {
+        // A refused code ends that sign-in on the box; the next try starts a fresh one.
+        Object.assign(signin, { id: null, url: null, code: '', note: `${reply.words} Start again to get a new link.` });
+      }
+    } catch (error) {
+      signin.note = reasonFor(error);
+    } finally {
+      signin.busy = false;
+    }
+    await load(true);
+  }
+
+  async function loginCancel() {
+    const id = signin.id;
+    Object.assign(signin, { id: null, url: null, code: '', note: 'Stopped.' });
+    paintSignin();
+    if (!id) return;
+    try {
+      await callApi('/routine/login', { method: 'POST', body: JSON.stringify({ step: 'cancel', id }) });
+    } catch (error) {
+      signin.note = reasonFor(error);
+      paintSignin();
+    }
   }
 
   /** The catch-up mode: where the week stands against its pace, and the switch when there is one. */
@@ -622,6 +764,16 @@ const v = Date.now().toString(36);
   }
 
   function wire() {
+    for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-login-start]')) {
+      button.addEventListener('click', () => loginStart(button.dataset.loginStart!));
+    }
+    const codeBox = app.querySelector<HTMLInputElement>('input[data-login-code]');
+    if (codeBox) {
+      codeBox.addEventListener('input', () => { signin.code = codeBox.value; });
+      codeBox.addEventListener('keydown', (event) => { if (event.key === 'Enter') loginFinish(); });
+    }
+    app.querySelector<HTMLButtonElement>('button[data-login-finish]')?.addEventListener('click', loginFinish);
+    app.querySelector<HTMLButtonElement>('button[data-login-cancel]')?.addEventListener('click', loginCancel);
     for (const button of app.querySelectorAll<HTMLButtonElement>('button[data-layout]')) {
       button.addEventListener('click', () => {
         reposLayout = button.dataset.layout === 'list' ? 'list' : 'tiles';
